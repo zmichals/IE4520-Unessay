@@ -57,7 +57,8 @@ function distChart(container, opts) {
   const yOf = (v) => m.t + ph - (v / ymax) * ph;
 
   // grid
-  const ticks = 4;
+  const pctMax = Math.round(ymax * 100);
+  const ticks = pctMax % 4 === 0 ? 4 : pctMax % 5 === 0 ? 5 : pctMax % 3 === 0 ? 3 : 4;
   for (let k = 0; k <= ticks; k++) {
     const v = (ymax * k) / ticks, y = yOf(v);
     el("line", { x1: m.l, x2: W - m.r, y1: y, y2: y, class: k === 0 ? "axis" : "grid" }, svg);
@@ -92,7 +93,7 @@ function distChart(container, opts) {
   cats.forEach((c, i) => {
     const r = el("rect", { x: xOf(i), y: m.t, width: bw, height: ph, class: "hit" }, svg);
     r.addEventListener("mousemove", (e) => {
-      let h = `<b>${c === "DNF" ? "Did not finish" : "Finish " + c}</b><br>Exact: ${pct(ex[i], 2)}`;
+      let h = `<b>${c === "DNF" ? "Did not finish" : "Finish " + c}</b><br>${opts.barLabel || "Chance"}: ${pct(ex[i], 2)}`;
       if (sm) h += `<br>Simulated: ${pct(sm[i], 2)}`;
       if (opts.you != null && (opts.you === "DNF" ? i === NPOS : opts.you - 1 === i)) h += `<br><i>Your actual result</i>`;
       tip.show(h, e);
@@ -159,62 +160,15 @@ function traceChart(container, history) {
   hit.addEventListener("mouseleave", () => { tip.hide(); cross.classList.add("hidden"); });
 }
 
-// ---------- multi-series line chart (limits section) ----------
-// series: [{name, color, values:[...]}], x from x0
-function lineChart(container, { series, x0, xLabel, yFmt, invert }) {
-  const W = 760, H = 260, m = { l: 48, r: 92, t: 14, b: 36 };
-  const svg = makeSvg(container, W, H);
-  const pw = W - m.l - m.r, ph = H - m.t - m.b;
-  const n = series[0].values.length;
-  const all = series.flatMap((s) => s.values);
-  let lo = Math.floor(Math.min(...all)), hi = Math.ceil(Math.max(...all));
-  if (hi - lo < 2) { hi += 1; lo -= 1; }
-  const xOf = (i) => m.l + (i / (n - 1)) * pw;
-  const yOf = (v) => (invert ? m.t + ((v - lo) / (hi - lo)) * ph : m.t + ph - ((v - lo) / (hi - lo)) * ph);
-  const step = Math.max(1, Math.round((hi - lo) / 5));
-  for (let v = lo; v <= hi; v += step) {
-    el("line", { x1: m.l, x2: m.l + pw, y1: yOf(v), y2: yOf(v), class: "grid" }, svg);
-    el("text", { x: m.l - 6, y: yOf(v) + 4, class: "tick", "text-anchor": "end" }, svg).textContent = yFmt(v);
-  }
-  [0, 9, 19, 29, 39, n - 1].forEach((i) => {
-    if (i >= n) return;
-    el("text", { x: xOf(i), y: H - m.b + 16, class: "tick", "text-anchor": "middle" }, svg).textContent = x0 + i;
-  });
-  el("text", { x: m.l + pw / 2, y: H - 4, class: "tick", "text-anchor": "middle" }, svg).textContent = xLabel;
-  el("line", { x1: m.l, x2: m.l + pw, y1: m.t + ph, y2: m.t + ph, class: "axis" }, svg);
-
-  const ends = [];
-  series.forEach((s) => {
-    el("polyline", { points: s.values.map((v, i) => `${xOf(i)},${yOf(v)}`).join(" "), class: "series-line", style: `stroke:${s.color}` }, svg);
-    const bi = s.values.indexOf(Math.min(...s.values));
-    el("circle", { cx: xOf(bi), cy: yOf(s.values[bi]), r: 5, class: "bestdot", style: `fill:${s.color}` }, svg);
-    ends.push({ y: yOf(s.values[n - 1]), s });
-  });
-  // direct labels at line ends, nudged apart
-  ends.sort((a, b) => a.y - b.y);
-  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
-  ends.forEach(({ y, s }) => { el("text", { x: m.l + pw + 8, y: y + 4, class: "label-strong" }, svg).textContent = s.name; });
-
-  const cross = el("line", { y1: m.t, y2: m.t + ph, class: "cross hidden" }, svg);
-  const hit = el("rect", { x: m.l, y: m.t, width: pw, height: ph, class: "hit" }, svg);
-  hit.addEventListener("mousemove", (e) => {
-    const r = svg.getBoundingClientRect();
-    const i = Math.max(0, Math.min(n - 1, Math.round((((e.clientX - r.left) / r.width) * W - m.l) / pw * (n - 1))));
-    cross.setAttribute("x1", xOf(i)); cross.setAttribute("x2", xOf(i)); cross.classList.remove("hidden");
-    tip.show(`<b>${xLabel} ${x0 + i}</b>` + series.map((s) => `<br><i class="sw" style="background:${s.color}"></i>${s.name}: ${yFmt(s.values[i], true)}`).join(""), e);
-  });
-  hit.addEventListener("mouseleave", () => { tip.hide(); cross.classList.add("hidden"); });
-}
-
 // ---------- transition matrix heatmap ----------
 function heatmap(container, readout) {
   const cell = 7, lab = 26, n = NS;
-  const size = lab + n * cell + 2;
+  const size = lab + n * cell + 2, width = size + 14; // extra room for the "DNF" label
   container.innerHTML = "";
   const cv = document.createElement("canvas");
   const dpr = window.devicePixelRatio || 1;
-  cv.width = size * dpr; cv.height = size * dpr;
-  cv.style.width = size + "px"; cv.style.height = size + "px";
+  cv.width = width * dpr; cv.height = size * dpr;
+  cv.style.width = width + "px"; cv.style.height = size + "px";
   container.appendChild(cv);
   const ctx = cv.getContext("2d");
   ctx.scale(dpr, dpr);
@@ -230,7 +184,7 @@ function heatmap(container, readout) {
     return `rgb(${c})`;
   };
   const draw = (hl) => {
-    ctx.clearRect(0, 0, size, size);
+    ctx.clearRect(0, 0, width, size);
     for (let i = 0; i < n; i++)
       for (let j = 0; j < n; j++) {
         ctx.fillStyle = color(P[i][j]);

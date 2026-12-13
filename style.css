@@ -181,8 +181,6 @@ main { max-width: 1180px; margin: 0 auto; padding: 24px; }
 .simdot { fill: var(--series-2); stroke: var(--surface-1); stroke-width: 2; pointer-events: none; }
 .youmark { fill: var(--accent-2); }
 .youline { stroke: var(--accent-2); stroke-width: 1.5; stroke-dasharray: 4 3; pointer-events: none; }
-.series-line { fill: none; stroke-width: 2; stroke-linejoin: round; }
-.bestdot { stroke: var(--surface-1); stroke-width: 2; }
 
 .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
 .legend span, .odds-key span { display: inline-flex; align-items: center; gap: 6px; }
@@ -293,3 +291,6 @@ input:disabled, select:disabled { opacity: .4; }
 .loss-table td { font-weight: 800; font-variant-numeric: tabular-nums; }
 .loss-table .tire { width: 16px; height: 16px; font-size: 8px; border-width: 2px; vertical-align: middle; }
 .pit-out { font-size: 14px; color: var(--text-primary); }
+.loss-details { margin-top: 6px; }
+.loss-details summary { cursor: pointer; color: var(--text-secondary); }
+.loss-details .loss-wrap { margin-top: 10px; }

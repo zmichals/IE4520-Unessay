@@ -135,7 +135,7 @@
       <p id="result-text" class="lede"></p>
       <div id="result-stats" class="result-stats"></div>
       <div class="btn-row">
-        <button id="btn-math" class="btn btn-primary">See the math behind your race &rarr;</button>
+        <button id="btn-math" class="btn btn-primary">Race this strategy 1,000 times &rarr;</button>
         <button id="btn-again" class="btn">Race again</button>
       </div>
     </div>
@@ -145,54 +145,48 @@
 <!-- =========================== MATH TAB =========================== -->
 <section id="tab-math" class="tabpanel hidden">
   <nav class="toc card">
-    <a href="#m-idea">1. The big idea</a>
-    <a href="#m-matrix">2. The matrix</a>
-    <a href="#m-power">3. P<sup>52</sup></a>
-    <a href="#m-yours">4. Your race</a>
-    <a href="#m-limits">5. Limits</a>
+    <a href="#m-idea">1. What's a Markov chain?</a>
+    <a href="#m-matrix">2. Our matrix</a>
+    <a href="#m-power">3. Predicting the finish</a>
+    <a href="#m-sim">4. Race it 1,000 times</a>
   </nav>
 
   <article class="card prose" id="m-idea">
     <p class="eyebrow">1 &middot; The big idea</p>
-    <h2>A race is a sequence of random steps</h2>
-    <p>A <strong>stochastic process</strong> is something that changes randomly over time. A <strong>Markov chain</strong> is the simplest useful kind. It has:</p>
+    <h2>What's a Markov chain?</h2>
+    <p>A <strong>Markov chain</strong> is a way to model something that moves randomly between situations, one step at a time. It has three ingredients:</p>
     <ul>
-      <li><b>States</b>: the situations you can be in. For us: <em>(position, tire)</em>, e.g. "P7 on Mediums", plus <em>DNF</em>.</li>
-      <li><b>Steps</b>: moments when the state can change. For us: one step = one lap.</li>
-      <li><b>Transition probabilities</b> <span class="math">p<sub>ij</sub></span>: the chance of moving from state <i>i</i> to state <i>j</i> in one step. Put them all in a grid and you get the <strong>transition matrix P</strong>. Each row is a full probability distribution, so it adds up to 1.</li>
+      <li><b>States</b>: the situations you can be in. Ours is <em>your position and your tire</em> (like "P7 on Mediums"), plus <em>DNF</em> if you've crashed out.</li>
+      <li><b>Steps</b>: when things can change. For us, one step is one lap.</li>
+      <li><b>Transition probabilities</b>: the chance of going from one state to another in a single step, e.g. "from P7 on Mediums, there's a 12% chance you're P6 next lap." All of them together make the <strong>transition matrix</strong>, called <span class="math">P</span>.</li>
     </ul>
-    <p>The one rule that makes it a <em>Markov</em> chain is the <strong>Markov property</strong>: the future depends only on the present state, not the past.</p>
-    <div class="eq">P(X<sub>n+1</sub> = j &nbsp;|&nbsp; X<sub>n</sub> = i, X<sub>n&minus;1</sub>, &hellip;, X<sub>0</sub>) = P(X<sub>n+1</sub> = j &nbsp;|&nbsp; X<sub>n</sub> = i) = p<sub>ij</sub></div>
-    <p>If you write your uncertainty about the state as a row vector <span class="math">&pi;<sub>n</sub></span> (the probability of being in each state after lap <i>n</i>), one lap is one matrix multiplication:</p>
-    <div class="eq">&pi;<sub>n+1</sub> = &pi;<sub>n</sub> P &nbsp;&nbsp;&rArr;&nbsp;&nbsp; &pi;<sub>52</sub> = &pi;<sub>0</sub> P<sup>52</sup></div>
-    <p>That last line is our whole project: start the car in one state, multiply by <span class="math">P</span> 52 times, and read off the chances of every finishing position.</p>
+    <p>The key rule, the <strong>Markov property</strong>, is that <em>only where you are right now matters</em>. The chain doesn't remember how you got there. If you're P5, it doesn't care whether you started on pole or climbed from P20.</p>
+    <p>That rule makes predicting far into the future easy: multiply by the matrix once per lap. Our project's main result is</p>
+    <div class="eq">(chances after 52 laps) = (where you start) &times; P<sup>52</sup></div>
   </article>
 
   <article class="card prose" id="m-matrix">
-    <p class="eyebrow">2 &middot; The matrix</p>
-    <h2>67 states, 4,489 probabilities</h2>
-    <p>22 positions &times; 3 compounds (Soft, Medium, Hard) = 66 states, plus <b>DNF</b> = 67. Each cell below is one <span class="math">p<sub>ij</sub></span>: the row is <em>where you are</em> and the column is <em>where you'll be after one lap</em>. Darker means more likely. Hover a cell to read it.</p>
+    <p class="eyebrow">2 &middot; Our matrix</p>
+    <h2>67 states, built from race data</h2>
+    <p>22 positions &times; 3 tires (Soft, Medium, Hard) = 66 states, plus DNF = 67. Each little square is one probability: the <b>row</b> is where you are now, and the <b>column</b> is where you'll be after one lap. Brighter means more likely. Hover over a square to read it.</p>
     <div class="heat-wrap">
       <div id="heatmap" class="heatmap"></div>
       <div class="heat-notes">
-        <div id="heat-readout" class="readout">Hover the matrix</div>
+        <div id="heat-readout" class="readout">Hover over the matrix</div>
         <h4>What to notice</h4>
         <ul class="small">
-          <li><b>The dark diagonal.</b> Most laps you keep your position (roughly 75&ndash;80% of the time).</li>
-          <li><b>Just left of the diagonal</b> (gaining a place) is darker than just right of it (losing one), partly because cars ahead of you retire.</li>
-          <li><b>Three big blocks.</b> Staying on the same tire is the big square for that compound. The small off-block entries are <em>pit stops</em>, where a car changes compound (about 1% per lap).</li>
-          <li><b>The DNF column</b> on the far right: once you're in DNF you stay there. It's an <em>absorbing state</em>, so its row is a single 1.</li>
+          <li><b>The bright diagonal line:</b> most laps, nothing changes. You keep your position about 75&ndash;80% of the time.</li>
+          <li><b>Three big squares:</b> one for each tire. The faint dots outside them are cars that pitted and switched tires.</li>
+          <li><b>The DNF column</b> (far right): once you're out, you're out. You can't leave it.</li>
         </ul>
-        <p class="small muted">Color uses a square-root scale so the small probabilities show up. Every row, DNF included, sums to exactly 1.</p>
       </div>
     </div>
   </article>
 
   <article class="card prose" id="m-power">
     <p class="eyebrow">3 &middot; Our project's answer</p>
-    <h2>Watch &pi;<sub>0</sub>P<sup>n</sup> spread out, lap by lap</h2>
-    <p>Pick a starting state and drag the slider. At lap 0 all the probability sits on one position. Each multiplication by <span class="math">P</span> spreads it out a little more, and some of it leaks into DNF and never comes back.
-      Here the full matrix is used, so pit stops happen <em>randomly</em> at their historical rate. That is exactly our project's <span class="math">P<sup>52</sup></span>.</p>
+    <h2>Predicting the finish, lap by lap</h2>
+    <p>Pick a starting spot and drag the slider. At lap 0 you're certain of your position. Every lap the matrix spreads the possibilities out a little more, and the DNF bar slowly grows. Lap 52 is our answer: the chance of every finishing position. (Here pit stops happen at random, as often as they did in our data.)</p>
     <div class="controls-row">
       <label>Start position <select id="pw-pos"></select></label>
       <label>Start tire <select id="pw-tire"></select></label>
@@ -204,23 +198,13 @@
     <div id="pw-chart" class="chart chart-dist"></div>
   </article>
 
-  <article class="card prose" id="m-yours">
-    <p class="eyebrow">4 &middot; Your race, in matrices</p>
-    <h2>One race vs. every race</h2>
-    <p id="yours-intro">In the game you choose when to pit, so we can't just use <span class="math">P</span>. We split it into two kinds of one-lap matrices:</p>
-    <ul>
-      <li><b>Stay-out matrices</b> <span class="math">S, M, H</span>: the same-compound block of <span class="math">P</span> plus the DNF column, with each row rescaled to sum to 1. "I'm on Softs and I'm not stopping."</li>
-      <li><b>Pit matrices</b> such as <span class="math">B<sub>S&rarr;M</sub></span>: on a pit lap you drop back a fixed number of places onto the new tire (never past P22). You keep the same small DNF chance as a normal lap. Each row of <span class="math">B</span> has just two non-zero entries: "lose <i>k</i> places" and "DNF."</li>
-    </ul>
-    <div class="loss-wrap">
-      <table class="loss-table" id="loss-table"></table>
-      <p class="small muted">Places lost per stop. Compound changes are averaged from the pit-stop cells of our matrix and rounded. Same-compound stops (marked *) don't show up in the matrix, because they hide inside the "stayed on the same tire" block, so they use the overall average of about 3.</p>
-    </div>
-    <p>Your strategy becomes a product of matrices, one per lap. The odds now change from lap to lap, which makes this a <em>time-inhomogeneous</em> Markov chain:</p>
-    <div class="eq" id="yours-eq"></div>
+  <article class="card prose" id="m-sim">
+    <p class="eyebrow">4 &middot; Race it 1,000 times</p>
+    <h2>One race is luck. A thousand races show the odds.</h2>
+    <p>Your race in the game was one roll of the dice. Here the computer runs the same strategy 1,000 times, lap by lap, with the same matrix, and counts where you finished. The chart shows how often each result happened.</p>
 
     <div class="strategy card inset">
-      <h4>Strategy <span class="small muted" id="strat-source">(from your last race)</span></h4>
+      <h4>Strategy <span class="small muted" id="strat-source">(example: play a race to load yours)</span></h4>
       <div class="controls-row">
         <label>Start <select id="st-pos"></select></label>
         <label>on <select id="st-tire"></select></label>
@@ -228,42 +212,27 @@
         <label>&rarr; <select id="st-t1"></select></label>
         <label><input type="checkbox" id="st-two"> Stop 2: lap <input type="number" id="st-l2" min="2" max="51"></label>
         <label>&rarr; <select id="st-t2"></select></label>
+        <button id="btn-sim" class="btn btn-primary btn-small">Run 1,000 races</button>
       </div>
       <p class="small warn hidden" id="st-err"></p>
+      <details class="small loss-details">
+        <summary>How many places does a pit stop cost?</summary>
+        <div class="loss-wrap">
+          <table class="loss-table" id="loss-table"></table>
+          <p class="muted">Averaged from the pit stops in our data. Same-tire stops (*) aren't visible in the data, so they use the overall average.</p>
+        </div>
+      </details>
     </div>
 
-    <div class="kpis" id="yr-kpis"></div>
+    <div class="kpis" id="sim-kpis"></div>
     <div class="card-head">
       <div class="legend">
-        <span><i class="sw sw-exact"></i>Exact: &pi;<sub>0</sub> &times; (your 52 matrices)</span>
-        <span><i class="sw sw-sim"></i>Simulated: share of <b id="sim-n">1,000</b> races</span>
+        <span><i class="sw sw-exact"></i>Share of races (<b id="sim-n">0</b> run)</span>
         <span id="leg-you" class="hidden"><i class="sw sw-you"></i>Your actual finish</span>
       </div>
-      <button id="btn-sim" class="btn btn-small">Race it 1,000 more times</button>
     </div>
-    <div id="yr-chart" class="chart chart-dist"></div>
-    <p class="small muted" id="yr-note">Your single race is one random draw from this distribution. Simulate more races and the bars from the simulation settle onto the exact answer (the <em>law of large numbers</em>). That's why matrix math can stand in for running the race a million times.</p>
-  </article>
-
-  <article class="card prose" id="m-limits">
-    <p class="eyebrow">5 &middot; Where the model breaks</p>
-    <h2>Why the model's "best" pit strategy looks nothing like real F1</h2>
-    <p>In real F1, tires wear out, so there's a best <em>window</em> to stop. Our state doesn't include tire age. A 30-lap-old Soft and a brand-new Soft look identical to the chain, so a stop never "refreshes" anything: it just costs places and switches you to a compound with different odds. The chart computes every possible one-stop strategy from the start you chose above:</p>
-    <div class="card-head">
-      <h4 id="lim-title">Expected finishing position (if you finish) vs. lap of your one stop</h4>
-      <div class="legend" id="lim-legend"></div>
-    </div>
-    <div id="lim-chart" class="chart chart-lim"></div>
-    <p id="lim-takeaway" class="callout"></p>
-    <h3>How we'd make the model better</h3>
-    <ul>
-      <li><b>Add tire age to the state</b>, e.g. (position, compound, laps on tire). The chain stays Markov, but the matrix grows to thousands of states. That's the classic trade-off of bigger, more realistic states against needing more data per state.</li>
-      <li><b>Different matrices for different race phases</b> (opening laps, middle, final laps) to capture lap-1 chaos and late-race fades.</li>
-      <li><b>More races of data.</b> Some states have few observations, so their probabilities are noisy. With more data, pit-stop losses could depend on position too, instead of one number per tire change.</li>
-      <li><b>Model the DNF rate separately</b> so mechanical failures and crashes don't get bundled into the position data. Right now many states have a DNF chance of exactly 0 because no car in our data retired from them.</li>
-    </ul>
-    <h3>All the assumptions in one place</h3>
-    <ul class="assume-list" id="assume-copy"></ul>
+    <div id="sim-chart" class="chart chart-dist"></div>
+    <p class="callout" id="sim-note"></p>
   </article>
 </section>
 </main>

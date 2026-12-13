@@ -249,25 +249,25 @@ $("btn-again").onclick = () => {
 };
 $("btn-math").onclick = () => {
   $("result").classList.add("hidden");
-  Math_.loadStrategy(stratFromGame(), fromGameResult());
+  Math_.loadStrategy(stratFromGame(), { you: curPos() || "DNF" });
   showTab("math");
-  setTimeout(() => $("m-yours").scrollIntoView({ behavior: "smooth" }), 50);
+  setTimeout(() => $("m-sim").scrollIntoView({ behavior: "smooth" }), 50);
 };
-function fromGameResult() { return { you: curPos() || "DNF" }; }
 
 // ============================== BEHIND THE SCENES ==============================
+const SIM_RACES = 1000;
 const Math_ = {
   strat: { pos: 10, tire: "M", pits: [{ lap: 20, tire: "H" }] },
   you: null,
   fromGame: false,
-  sim: null, simN: 0,
+  counts: null, simN: 0, simToken: 0,
   heatDone: false,
 
   loadStrategy(strat, extra) {
     this.strat = strat;
     this.you = extra ? extra.you : null;
     this.fromGame = !!extra;
-    this.sim = null;
+    this.counts = null;
     this.writeEditor();
     $("pw-pos").value = strat.pos;
     $("pw-tire").value = strat.tire;
@@ -283,14 +283,10 @@ const Math_ = {
     $("pw-n").oninput = () => this.renderPower();
     ["st-pos", "st-tire", "st-l1", "st-t1", "st-two", "st-l2", "st-t2"].forEach((id) =>
       $(id).addEventListener("change", () => this.readEditor()));
-    $("btn-sim").onclick = () => { this.runSims(1000); this.renderYours(); };
+    $("btn-sim").onclick = () => this.runSim();
     this.writeEditor();
     $("loss-table").innerHTML = `<tr><th>From &darr; / To &rarr;</th>${TIRES.map((t) => `<th>${tireBadge(t)} ${TIRE_NAME[t]}</th>`).join("")}</tr>` +
       TIRES.map((a) => `<tr><th>${tireBadge(a)} ${TIRE_NAME[a]}</th>${TIRES.map((b) => `<td>&minus;${PIT_LOSS[a][b]}${a === b ? "*" : ""}</td>`).join("")}</tr>`).join("");
-    // copy the assumption list from the setup screen + two technical notes
-    $("assume-copy").innerHTML = document.querySelector(".setup .assume-list").innerHTML +
-      `<li><b>DNF comes from the data, too.</b> Many states never saw a retirement in our data, so the matrix gives them a 0% chance of DNF on any lap. With more races of data, those zeros would likely become small numbers.</li>` +
-      `<li><b>Pit stop losses are fixed numbers</b> (see the table in section 4), averaged from the pit stops in our data. Real stops vary with traffic, pit crew speed, and safety cars.</li>`;
   },
 
   writeEditor() {
@@ -302,7 +298,8 @@ const Math_ = {
     $("st-l2").value = s.pits[1] ? s.pits[1].lap : 38;
     $("st-t2").value = s.pits[1] ? s.pits[1].tire : s.tire;
     $("st-l2").disabled = $("st-t2").disabled = !$("st-two").checked;
-    $("strat-source").textContent = this.fromGame ? "(from your race, edit to explore)" : "(example, play a race to load yours)";
+    $("st-err").classList.add("hidden");
+    $("strat-source").textContent = this.fromGame ? "(from your race: edit it to try something else)" : "(example: play a race to load yours)";
   },
 
   readEditor() {
@@ -313,29 +310,27 @@ const Math_ = {
     let err = "";
     if (!(l1 >= 1 && l1 <= 51)) err = "Stop 1 must be on lap 1–51.";
     else if (two && !(l2 > l1 && l2 <= 51)) err = "Stop 2 must come after stop 1 and by lap 51.";
-    else if (new Set([s.tire, t1].concat(two ? [t2] : [])).size < 2) err = "F1 rules: you have to use at least two different compounds.";
+    else if (new Set([s.tire, t1].concat(two ? [t2] : [])).size < 2) err = "F1 rules: you have to use at least two different tires.";
     $("st-err").textContent = err;
     $("st-err").classList.toggle("hidden", !err);
+    $("btn-sim").disabled = !!err;
     if (err) return;
     s.pits.push({ lap: l1, tire: t1 });
     if (two) s.pits.push({ lap: l2, tire: t2 });
     this.strat = s;
-    this.you = null; this.fromGame = false; this.sim = null;
+    this.you = null; this.fromGame = false;
     $("strat-source").textContent = "(edited)";
-    $("leg-you").classList.add("hidden");
-    this.renderYours();
-    this.renderLimits();
+    this.runSim();
   },
 
   render() {
     if (!this.heatDone) { heatmap($("heatmap"), $("heat-readout")); this.heatDone = true; }
     this.pwPath = null;
     this.renderPower();
-    this.renderYours();
-    this.renderLimits();
+    if (!this.counts) this.runSim();
   },
 
-  // ---- section 3: pi_0 P^n with the full matrix
+  // ---- section 3: (start) x P^n with the full matrix
   renderPower() {
     const pos = +$("pw-pos").value, tire = $("pw-tire").value, n = +$("pw-n").value;
     if (!this.pwPath || this.pwKey !== pos + tire) { this.pwPath = exactPath({ pos, tire, full: true }); this.pwKey = pos + tire; }
@@ -343,81 +338,70 @@ const Math_ = {
     const sm = summarize(this.pwPath[n]);
     $("pw-kpis").innerHTML = kpis([
       ["Win", pct(sm.win)], ["Podium", pct(sm.podium)], ["Top 10", pct(sm.points)], ["DNF", pct(sm.dnf)],
-      ["Expected finish*", isNaN(sm.expPos) ? "&mdash;" : "P" + sm.expPos.toFixed(1)],
+      ["Average finish*", isNaN(sm.expPos) ? "&mdash;" : "P" + sm.expPos.toFixed(1)],
     ]);
-    distChart($("pw-chart"), { exact: sm });
+    distChart($("pw-chart"), { exact: sm, barLabel: "Chance" });
   },
 
-  // ---- section 4: the player's strategy
-  runSims(k) {
-    if (!this.sim) { this.sim = new Array(NPOS + 1).fill(0); this.simN = 0; }
-    for (let i = 0; i < k; i++) {
-      const r = simulate(this.strat);
-      this.sim[r.pos ? r.pos - 1 : NPOS]++;
-    }
-    this.simN += k;
+  // ---- section 4: 1,000 simulated races, drawn as they run
+  runSim() {
+    const token = ++this.simToken;
+    this.counts = new Array(NPOS + 1).fill(0);
+    this.simN = 0;
+    $("sim-note").innerHTML = "Racing&hellip;";
+    const batch = 40;
+    const tick = () => {
+      if (token !== this.simToken) return; // a newer run started
+      for (let i = 0; i < batch && this.simN < SIM_RACES; i++, this.simN++) {
+        const r = simulate(this.strat);
+        this.counts[r.pos ? r.pos - 1 : NPOS]++;
+      }
+      this.renderSim();
+      if (this.simN < SIM_RACES) setTimeout(tick, 16);
+      else this.renderSimNote();
+    };
+    tick();
   },
 
-  renderYours() {
-    const s = this.strat;
-    if (!this.sim) this.runSims(1000);
-    const ex = summarize(exactPath(s)[LAPS]);
-    const simDist = { byPos: this.sim.slice(0, NPOS).map((c) => c / this.simN), dnf: this.sim[NPOS] / this.simN };
-    // equation
-    const parts = [];
-    let t = s.tire, last = 0;
-    s.pits.forEach((p) => {
-      const k = p.lap - 1 - last;
-      if (k > 0) parts.push(`${t}<sup>${k}</sup>`);
-      parts.push(`B<sub>${t}&rarr;${p.tire}</sub>`);
-      t = p.tire; last = p.lap;
-    });
-    if (LAPS - last > 0) parts.push(`${t}<sup>${LAPS - last}</sup>`);
-    $("yours-eq").innerHTML = `&pi;<sub>52</sub> = &pi;<sub>0</sub> &middot; ${parts.join(" &middot; ")}` +
-      `<div class="small muted eq-note">&pi;<sub>0</sub> = all probability on (P${s.pos}, ${TIRE_NAME[s.tire]}). Exponents count laps; they add up to ${LAPS - s.pits.length}, plus ${s.pits.length} pit lap${s.pits.length > 1 ? "s" : ""} = 52.</div>`;
+  simDist() {
+    return { byPos: this.counts.slice(0, NPOS).map((c) => c / this.simN), dnf: this.counts[NPOS] / this.simN };
+  },
+
+  renderSim() {
+    const finished = this.simN - this.counts[NPOS];
+    const avg = finished ? this.counts.slice(0, NPOS).reduce((a, c, i) => a + c * (i + 1), 0) / finished : NaN;
     $("sim-n").textContent = this.simN.toLocaleString();
-    $("yr-kpis").innerHTML = kpis([
-      ["Win", `${pct(ex.win)}<span class="vs">sim ${pct(simDist.byPos[0])}</span>`],
-      ["Podium", `${pct(ex.podium)}<span class="vs">sim ${pct(simDist.byPos.slice(0, 3).reduce((a, b) => a + b, 0))}</span>`],
-      ["DNF", `${pct(ex.dnf)}<span class="vs">sim ${pct(simDist.dnf)}</span>`],
-      ["Expected finish*", `P${ex.expPos.toFixed(1)}`],
+    $("sim-kpis").innerHTML = kpis([
+      ["Wins", `${this.counts[0]}`],
+      ["Podiums", `${this.counts[0] + this.counts[1] + this.counts[2]}`],
+      ["Top 10", `${this.counts.slice(0, 10).reduce((a, b) => a + b, 0)}`],
+      ["DNFs", `${this.counts[NPOS]}`],
+      ["Average finish*", isNaN(avg) ? "&mdash;" : "P" + avg.toFixed(1)],
     ]);
     $("leg-you").classList.toggle("hidden", this.you == null);
-    distChart($("yr-chart"), { exact: ex, sim: simDist, you: this.you });
+    distChart($("sim-chart"), { exact: this.simDist(), you: this.you, barLabel: "Share of races" });
   },
 
-  // ---- section 5: one-stop sweep
-  renderLimits() {
-    const { pos, tire } = this.strat;
-    const others = TIRES.filter((t) => t !== tire);
-    const colors = ["var(--series-1)", "var(--series-2)"];
-    const series = others.map((u, k) => ({
-      name: `→ ${TIRE_NAME[u]}`,
-      color: colors[k],
-      values: [...Array(51)].map((_, i) => summarize(exactPath({ pos, tire, pits: [{ lap: i + 1, tire: u }] })[LAPS]).expPos),
-    }));
-    $("lim-title").textContent = `Start P${pos} on ${TIRE_NAME[tire]}s: expected finish (if you finish) vs. lap of your one stop`;
-    $("lim-legend").innerHTML = series.map((s) => `<span><i class="sw" style="background:${s.color}"></i>Stop for ${s.name.slice(2)}s</span>`).join("") +
-      `<span><i class="sw sw-dot"></i>Best lap</span>`;
-    lineChart($("lim-chart"), {
-      series, x0: 1, xLabel: "Pit lap", invert: true,
-      yFmt: (v, precise) => "P" + (precise ? v.toFixed(2) : v),
-    });
-    let best = { v: Infinity };
-    series.forEach((s, k) => s.values.forEach((v, i) => { if (v < best.v) best = { v, lap: i + 1, u: others[k] }; }));
-    const mid = best.lap >= 15 && best.lap <= 37;
-    $("lim-takeaway").innerHTML =
-      `From P${pos} on ${TIRE_NAME[tire]}s, the model's best one-stop is <b>lap ${best.lap} for ${TIRE_NAME[best.u]}s</b> (expected finish P${best.v.toFixed(1)}). ` +
-      (mid
-        ? `That one lands mid-race, but not because of tire wear. It's where the position-dependent cost of a stop and the compounds' different odds happen to balance out. `
-        : `A real team would almost never plan a stop that ${best.lap < 15 ? "early" : "late"}. They'd wait for the tires to wear. `) +
-      `Since the stay-out odds are identical on every lap, a stop can only change two things: which compound's odds you race on afterward, and how many places the stop costs from wherever you happen to be. That's the Markov property showing its limits.`;
+  renderSimNote() {
+    const c = this.counts, s = this.strat;
+    const stops = s.pits.map((p) => `lap ${p.lap} for ${TIRE_NAME[p.tire]}s`).join(" and ");
+    let html = `Starting P${s.pos} on ${TIRE_NAME[s.tire]}s and stopping on ${stops}, you won <b>${c[0]}</b> of ${SIM_RACES} races and failed to finish <b>${c[NPOS]}</b>. `;
+    if (typeof this.you === "number") {
+      const better = c.slice(0, this.you - 1).reduce((a, b) => a + b, 0);
+      const worse = SIM_RACES - better - c[this.you - 1];
+      html += `Your real race (P${this.you}) beat <b>${Math.round((worse / SIM_RACES) * 100)}%</b> of these. `;
+    } else if (this.you === "DNF") {
+      html += `Your real race ended in a DNF, which happened in ${Math.round((c[NPOS] / SIM_RACES) * 100)}% of these. `;
+    }
+    const ex = summarize(exactPath(s)[LAPS]);
+    html += `Click <i>Run 1,000 races</i> again: the counts wobble a little each time but stay close to what the matrix math predicts (${pct(ex.win)} wins, ${pct(ex.dnf)} DNFs). The more races you run, the closer they get. That's the <b>law of large numbers</b>.`;
+    $("sim-note").innerHTML = html;
   },
 };
 
 function kpis(items) {
   return items.map(([k, v]) => `<div class="kpi"><div class="stat-label">${k}</div><div class="kpi-value">${v}</div></div>`).join("") +
-    `<div class="kpi-note small muted">*Expected finishing position among the races where you finish.</div>`;
+    `<div class="kpi-note small muted">*Average finishing position among the races where you finish.</div>`;
 }
 
 // ============================== BOOT ==============================

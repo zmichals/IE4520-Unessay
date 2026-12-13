@@ -9,7 +9,7 @@ The state is (position, tire compound), plus an absorbing DNF state, which gives
 The player chooses when to pit (1–2 stops, at least two compounds), and the transition matrix decides everything else.
 
 - **Race tab:** the game. It opens with a setup screen that lists the model's assumptions.
-- **Behind the scenes tab:** the math. It covers Markov chain basics, an interactive heatmap of the transition matrix, π₀Pⁿ with a lap slider (our project's P⁵² answer), the player's own strategy as a product of matrices with the exact answer compared to 1,000 simulated races, and the model's limitations.
+- **Behind the scenes tab:** a high-level explanation: what a Markov chain is, an interactive heatmap of the transition matrix, the finishing-position prediction (start × Pⁿ) with a lap slider (our project's P⁵² answer), and a 1,000-race simulation of the player's strategy.
 
 ## Running it
 
