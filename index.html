@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>52 Laps: A Markov Chain Grand Prix</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="flag" aria-hidden="true"></span>
+    <div>
+      <div class="brand-title">52 Laps</div>
+      <div class="brand-sub">A Markov chain Grand Prix &middot; British GP</div>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button class="tab active" role="tab" data-tab="race" aria-selected="true">Race</button>
+    <button class="tab" role="tab" data-tab="math" aria-selected="false">Behind the scenes</button>
+  </nav>
+</header>
+
+<main>
+<!-- =========================== RACE TAB =========================== -->
+<section id="tab-race" class="tabpanel">
+
+  <!-- ---------- setup ---------- -->
+  <div id="setup" class="setup">
+    <div class="setup-intro card">
+      <p class="eyebrow">For IE sophomores who haven't taken Stochastic Modeling yet</p>
+      <h1>Can you win a Grand Prix that runs on probability?</h1>
+      <p class="lede">
+        In this game, every lap of the 52-lap British Grand Prix is decided by a roll of
+        weighted dice. The weights come from a <strong>transition matrix</strong> our team
+        built from race data: given your <em>position</em> and <em>tire</em> right now,
+        it says how likely you are to gain a place, hold, lose a place, or retire (DNF) on the next lap.
+        That's a <strong>Markov chain</strong>. You make the pit-stop calls, and the chain decides the rest.
+      </p>
+      <ol class="howto">
+        <li><b>Pick a grid slot and a starting tire.</b></li>
+        <li><b>Run laps.</b> Each click advances one lap (one step of the chain).</li>
+        <li><b>Pit once or twice</b> and switch compounds. F1 rules: at least one stop and at least two different compounds.</li>
+        <li><b>Take the checkered flag</b> (or not). Then open <em>Behind the scenes</em> to see the math behind your race.</li>
+      </ol>
+    </div>
+
+    <div class="setup-grid">
+      <div class="card">
+        <h2>Starting grid</h2>
+        <div id="grid-picker" class="grid-picker" aria-label="Choose starting position"></div>
+      </div>
+      <div class="card">
+        <h2>Starting tire</h2>
+        <div id="tire-picker" class="tire-picker"></div>
+        <p class="small muted" id="tire-hint"></p>
+        <button id="btn-start" class="btn btn-primary btn-big">Lights out &rarr;</button>
+      </div>
+    </div>
+
+    <details class="card assumptions" open>
+      <summary><h2>The model's assumptions (read before you race)</h2></summary>
+      <ul class="assume-list">
+        <li><b>The state is just (position, tire)</b>, plus one extra state for DNF. The model knows nothing about tire age, fuel, gaps to other cars, or which driver you are.</li>
+        <li><b>The Markov property:</b> the next lap depends only on where you are <em>now</em>, not on how you got there. A car that just climbed from P15 to P5 has exactly the same odds as one that has sat in P5 all race.</li>
+        <li><b>Same odds every lap.</b> Lap 1 and lap 52 use the same probabilities, so there's no tire wear and no "the tires are going off."</li>
+        <li><b>Probabilities come from historical data.</b> Safety cars, rain, and crashes are only included to the extent they show up, averaged, in that data.</li>
+        <li><b>Only your car is modeled.</b> The other 21 cars aren't simulated one by one; the matrix stands in for "the field."</li>
+        <li><b>DNF is permanent</b> (an <em>absorbing state</em>). Our data has a noticeably higher DNF rate than a typical real race, and we kept it as is.</li>
+        <li><b>A pit lap</b> uses our data on where cars ended up after changing compounds. Usually that means losing a few places.</li>
+      </ul>
+    </details>
+  </div>
+
+  <!-- ---------- race ---------- -->
+  <div id="race" class="race hidden">
+    <div class="race-head card">
+      <div class="stat"><div class="stat-label">Lap</div><div class="stat-value"><span id="lap-now">0</span><span class="muted">/52</span></div></div>
+      <div class="stat"><div class="stat-label">Position</div><div class="stat-value" id="pos-now">P1</div></div>
+      <div class="stat"><div class="stat-label">Tire</div><div class="stat-value" id="tire-now"></div></div>
+      <div class="stat"><div class="stat-label">Stops</div><div class="stat-value"><span id="stops-now">0</span><span class="muted">/2</span></div></div>
+      <div class="lapbar" aria-hidden="true"><div id="lapbar-fill"></div></div>
+    </div>
+
+    <div class="race-body">
+      <div class="card tower-card">
+        <h3>Running order</h3>
+        <ol id="tower" class="tower"></ol>
+      </div>
+
+      <div class="race-main">
+        <div class="card">
+          <div class="card-head">
+            <h3>Your race so far</h3>
+            <div class="legend" id="trace-legend"></div>
+          </div>
+          <div id="trace" class="chart chart-trace"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Odds for the next lap</h3>
+            <span class="small muted" id="odds-src"></span>
+          </div>
+          <div id="odds" class="odds"></div>
+          <div class="odds-key small muted">
+            <span><i class="sw sw-gain"></i>Gain places</span>
+            <span><i class="sw sw-hold"></i>Hold</span>
+            <span><i class="sw sw-lose"></i>Lose places</span>
+            <span><i class="sw sw-dnf"></i>DNF</span>
+          </div>
+        </div>
+
+        <div class="card controls">
+          <div id="must-pit" class="banner hidden">Final chance: you haven't made your mandatory stop. Box this lap!</div>
+          <div class="btn-row">
+            <button id="btn-lap" class="btn btn-primary">Run 1 lap</button>
+            <button id="btn-5" class="btn">Run 5 laps</button>
+            <button id="btn-flag" class="btn">Run to next decision</button>
+          </div>
+          <div class="btn-row" id="pit-row"></div>
+          <ol id="log" class="log"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ---------- result ---------- -->
+  <div id="result" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
+    <div class="modal-box card">
+      <p class="eyebrow" id="result-eyebrow">Checkered flag</p>
+      <h2 id="result-title">P4</h2>
+      <p id="result-text" class="lede"></p>
+      <div id="result-stats" class="result-stats"></div>
+      <div class="btn-row">
+        <button id="btn-math" class="btn btn-primary">See the math behind your race &rarr;</button>
+        <button id="btn-again" class="btn">Race again</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================== MATH TAB =========================== -->
+<section id="tab-math" class="tabpanel hidden">
+  <nav class="toc card">
+    <a href="#m-idea">1. The big idea</a>
+    <a href="#m-matrix">2. The matrix</a>
+    <a href="#m-power">3. P<sup>52</sup></a>
+    <a href="#m-yours">4. Your race</a>
+    <a href="#m-limits">5. Limits</a>
+  </nav>
+
+  <article class="card prose" id="m-idea">
+    <p class="eyebrow">1 &middot; The big idea</p>
+    <h2>A race is a sequence of random steps</h2>
+    <p>A <strong>stochastic process</strong> is something that changes randomly over time. A <strong>Markov chain</strong> is the simplest useful kind. It has:</p>
+    <ul>
+      <li><b>States</b>: the situations you can be in. For us: <em>(position, tire)</em>, e.g. "P7 on Mediums", plus <em>DNF</em>.</li>
+      <li><b>Steps</b>: moments when the state can change. For us: one step = one lap.</li>
+      <li><b>Transition probabilities</b> <span class="math">p<sub>ij</sub></span>: the chance of moving from state <i>i</i> to state <i>j</i> in one step. Put them all in a grid and you get the <strong>transition matrix P</strong>. Each row is a full probability distribution, so it adds up to 1.</li>
+    </ul>
+    <p>The one rule that makes it a <em>Markov</em> chain is the <strong>Markov property</strong>: the future depends only on the present state, not the past.</p>
+    <div class="eq">P(X<sub>n+1</sub> = j &nbsp;|&nbsp; X<sub>n</sub> = i, X<sub>n&minus;1</sub>, &hellip;, X<sub>0</sub>) = P(X<sub>n+1</sub> = j &nbsp;|&nbsp; X<sub>n</sub> = i) = p<sub>ij</sub></div>
+    <p>If you write your uncertainty about the state as a row vector <span class="math">&pi;<sub>n</sub></span> (the probability of being in each state after lap <i>n</i>), one lap is one matrix multiplication:</p>
+    <div class="eq">&pi;<sub>n+1</sub> = &pi;<sub>n</sub> P &nbsp;&nbsp;&rArr;&nbsp;&nbsp; &pi;<sub>52</sub> = &pi;<sub>0</sub> P<sup>52</sup></div>
+    <p>That last line is our whole project: start the car in one state, multiply by <span class="math">P</span> 52 times, and read off the chances of every finishing position.</p>
+  </article>
+
+  <article class="card prose" id="m-matrix">
+    <p class="eyebrow">2 &middot; The matrix</p>
+    <h2>67 states, 4,489 probabilities</h2>
+    <p>22 positions &times; 3 compounds (Soft, Medium, Hard) = 66 states, plus <b>DNF</b> = 67. Each cell below is one <span class="math">p<sub>ij</sub></span>: the row is <em>where you are</em> and the column is <em>where you'll be after one lap</em>. Darker means more likely. Hover a cell to read it.</p>
+    <div class="heat-wrap">
+      <div id="heatmap" class="heatmap"></div>
+      <div class="heat-notes">
+        <div id="heat-readout" class="readout">Hover the matrix</div>
+        <h4>What to notice</h4>
+        <ul class="small">
+          <li><b>The dark diagonal.</b> Most laps you keep your position (roughly 75&ndash;80% of the time).</li>
+          <li><b>Just left of the diagonal</b> (gaining a place) is darker than just right of it (losing one), partly because cars ahead of you retire.</li>
+          <li><b>Three big blocks.</b> Staying on the same tire is the big square for that compound. The small off-block entries are <em>pit stops</em>, where a car changes compound (about 1% per lap).</li>
+          <li><b>The DNF column</b> on the far right: once you're in DNF you stay there. It's an <em>absorbing state</em>, so its row is a single 1.</li>
+        </ul>
+        <p class="small muted">Color uses a square-root scale so the small probabilities show up. Each row was rescaled to sum to exactly 1 (in the raw spreadsheet the DNF column was added on top of rows that already summed to 1).</p>
+      </div>
+    </div>
+  </article>
+
+  <article class="card prose" id="m-power">
+    <p class="eyebrow">3 &middot; Our project's answer</p>
+    <h2>Watch &pi;<sub>0</sub>P<sup>n</sup> spread out, lap by lap</h2>
+    <p>Pick a starting state and drag the slider. At lap 0 all the probability sits on one position. Each multiplication by <span class="math">P</span> spreads it out a little more, and some of it leaks into DNF and never comes back.
+      Here the full matrix is used, so pit stops happen <em>randomly</em> at their historical rate. That is exactly our project's <span class="math">P<sup>52</sup></span>.</p>
+    <div class="controls-row">
+      <label>Start position <select id="pw-pos"></select></label>
+      <label>Start tire <select id="pw-tire"></select></label>
+      <label class="grow">After lap <b id="pw-n-label">52</b>
+        <input type="range" id="pw-n" min="0" max="52" value="52">
+      </label>
+    </div>
+    <div class="kpis" id="pw-kpis"></div>
+    <div id="pw-chart" class="chart chart-dist"></div>
+  </article>
+
+  <article class="card prose" id="m-yours">
+    <p class="eyebrow">4 &middot; Your race, in matrices</p>
+    <h2>One race vs. every race</h2>
+    <p id="yours-intro">In the game you choose when to pit, so we can't just use <span class="math">P</span>. We split it into two kinds of one-lap matrices:</p>
+    <ul>
+      <li><b>Stay-out matrices</b> <span class="math">S, M, H</span>: the same-compound block of <span class="math">P</span> plus the DNF column, with each row rescaled to sum to 1. "I'm on Softs and I'm not stopping."</li>
+      <li><b>Pit matrices</b> such as <span class="math">B<sub>S&rarr;M</sub></span>: built from the rows' pit-stop entries (the off-block cells), keeping the row's DNF chance. Where our data has no pit stop from that exact position, we use the average "places lost in a stop" across all the pit stops we observed.</li>
+    </ul>
+    <p>Your strategy becomes a product of matrices, one per lap. The odds now change from lap to lap, which makes this a <em>time-inhomogeneous</em> Markov chain:</p>
+    <div class="eq" id="yours-eq"></div>
+
+    <div class="strategy card inset">
+      <h4>Strategy <span class="small muted" id="strat-source">(from your last race)</span></h4>
+      <div class="controls-row">
+        <label>Start <select id="st-pos"></select></label>
+        <label>on <select id="st-tire"></select></label>
+        <label>Stop 1: lap <input type="number" id="st-l1" min="1" max="51"></label>
+        <label>&rarr; <select id="st-t1"></select></label>
+        <label><input type="checkbox" id="st-two"> Stop 2: lap <input type="number" id="st-l2" min="2" max="51"></label>
+        <label>&rarr; <select id="st-t2"></select></label>
+      </div>
+      <p class="small warn hidden" id="st-err"></p>
+    </div>
+
+    <div class="kpis" id="yr-kpis"></div>
+    <div class="card-head">
+      <div class="legend">
+        <span><i class="sw sw-exact"></i>Exact: &pi;<sub>0</sub> &times; (your 52 matrices)</span>
+        <span><i class="sw sw-sim"></i>Simulated: share of <b id="sim-n">1,000</b> races</span>
+        <span id="leg-you" class="hidden"><i class="sw sw-you"></i>Your actual finish</span>
+      </div>
+      <button id="btn-sim" class="btn btn-small">Race it 1,000 more times</button>
+    </div>
+    <div id="yr-chart" class="chart chart-dist"></div>
+    <p class="small muted" id="yr-note">Your single race is one random draw from this distribution. Simulate more races and the bars from the simulation settle onto the exact answer (the <em>law of large numbers</em>). That's why matrix math can stand in for running the race a million times.</p>
+  </article>
+
+  <article class="card prose" id="m-limits">
+    <p class="eyebrow">5 &middot; Where the model breaks</p>
+    <h2>Why the model's "best" pit strategy looks nothing like real F1</h2>
+    <p>In real F1, tires wear out, so there's a best <em>window</em> to stop. Our state doesn't include tire age. A 30-lap-old Soft and a brand-new Soft look identical to the chain, so a stop never "refreshes" anything: it just costs places and switches you to a compound with different odds. The chart computes every possible one-stop strategy from the start you chose above:</p>
+    <div class="card-head">
+      <h4 id="lim-title">Expected finishing position (if you finish) vs. lap of your one stop</h4>
+      <div class="legend" id="lim-legend"></div>
+    </div>
+    <div id="lim-chart" class="chart chart-lim"></div>
+    <p id="lim-takeaway" class="callout"></p>
+    <h3>How we'd make the model better</h3>
+    <ul>
+      <li><b>Add tire age to the state</b>, e.g. (position, compound, laps on tire). The chain stays Markov, but the matrix grows to thousands of states. That's the classic trade-off of bigger, more realistic states against needing more data per state.</li>
+      <li><b>Different matrices for different race phases</b> (opening laps, middle, final laps) to capture lap-1 chaos and late-race fades.</li>
+      <li><b>More races of data.</b> Some states (e.g. pitting from P21) have few or no observations, so their probabilities are noisy or missing.</li>
+      <li><b>Model the DNF rate separately</b> so mechanical failures and crashes don't get bundled into the position data. Our DNF rate is higher than a typical race's.</li>
+    </ul>
+    <h3>All the assumptions in one place</h3>
+    <ul class="assume-list" id="assume-copy"></ul>
+  </article>
+</section>
+</main>
+
+<footer class="foot">
+  IE 4520 Stochastic Modeling &middot; Final project unessay &middot; Audience: IE sophomores who haven't taken Stochastic Modeling yet.
+</footer>
+
+<div id="tip" class="tip hidden" role="tooltip"></div>
+
+<script src="matrix.js"></script>
+<script src="model.js"></script>
+<script src="charts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
