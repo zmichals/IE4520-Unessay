@@ -594,16 +594,17 @@ def fill_loss_table():
 
 
 # ============================================================================
-# START-UP: fill the dropdowns
+# START-UP: fill the dropdowns, then turn on the Start button
 # ============================================================================
 position_options = "".join(f'<option value="{p}">P{p}</option>' for p in range(1, NUM_POSITIONS + 1))
 tire_options = "".join(f'<option value="{t}">{TIRE_NAME[t]}</option>' for t in TIRES)
-for select_id in ["start-pos", "pred-pos", "st-pos"]:
+for select_id in ["pred-pos", "st-pos"]:          # (start-pos is already filled in index.html)
     page(select_id).innerHTML = position_options
 for select_id in ["pred-tire", "st-tire", "st-t1", "st-t2"]:
     page(select_id).innerHTML = tire_options
-page("start-pos").value = "10"
 page("pred-pos").value = "10"
 page("pred-tire").value = "M"
 fill_strategy_form()
 fill_loss_table()
+page("btn-start").innerText = "Start race"
+page("btn-start").disabled = False

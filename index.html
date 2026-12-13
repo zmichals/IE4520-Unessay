@@ -52,7 +52,30 @@
     <div class="setup-grid">
       <div class="card">
         <h2>Starting position</h2>
-        <select id="start-pos" class="big-select"></select>
+        <select id="start-pos" class="big-select">
+          <option value="1">P1</option>
+          <option value="2">P2</option>
+          <option value="3">P3</option>
+          <option value="4">P4</option>
+          <option value="5">P5</option>
+          <option value="6">P6</option>
+          <option value="7">P7</option>
+          <option value="8">P8</option>
+          <option value="9">P9</option>
+          <option value="10" selected>P10</option>
+          <option value="11">P11</option>
+          <option value="12">P12</option>
+          <option value="13">P13</option>
+          <option value="14">P14</option>
+          <option value="15">P15</option>
+          <option value="16">P16</option>
+          <option value="17">P17</option>
+          <option value="18">P18</option>
+          <option value="19">P19</option>
+          <option value="20">P20</option>
+          <option value="21">P21</option>
+          <option value="22">P22</option>
+        </select>
         <p class="small muted">P1 is the front, P22 is the back.</p>
       </div>
       <div class="card">
@@ -62,7 +85,8 @@
           <button class="tire-btn active" data-tire="M"><span class="tire tire-M tire-big">M</span><span><b>Medium</b></span></button>
           <button class="tire-btn" data-tire="H"><span class="tire tire-H tire-big">H</span><span><b>Hard</b></span></button>
         </div>
-        <button id="btn-start" class="btn btn-primary btn-big">Start race</button>
+        <!-- Starts greyed out; main.py turns it on once Python has loaded -->
+        <button id="btn-start" class="btn btn-primary btn-big" disabled>Loading&hellip;</button>
       </div>
     </div>
 
