@@ -271,7 +271,7 @@ const Math_ = {
     this.writeEditor();
     // copy the assumption list from the setup screen + two technical notes
     $("assume-copy").innerHTML = document.querySelector(".setup .assume-list").innerHTML +
-      `<li><b>Rows rescaled to sum to 1.</b> In the spreadsheet, the DNF column was added on top of rows that already summed to 1, so we divide each row by its total.</li>` +
+      `<li><b>DNF comes from the data, too.</b> Many states never saw a retirement in our data, so the matrix gives them a 0% chance of DNF on any lap. With more races of data, those zeros would likely become small numbers.</li>` +
       `<li><b>Missing pit data.</b> Where no car in our data changed from one specific compound to another at a specific position, a stop uses the average pit-stop outcome across all observed stops (about ${PIT_SHIFT_MEAN.toFixed(1)} places lost).</li>`;
   },
 

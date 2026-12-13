@@ -67,7 +67,7 @@
         <li><b>Same odds every lap.</b> Lap 1 and lap 52 use the same probabilities, so there's no tire wear and no "the tires are going off."</li>
         <li><b>Probabilities come from historical data.</b> Safety cars, rain, and crashes are only included to the extent they show up, averaged, in that data.</li>
         <li><b>Only your car is modeled.</b> The other 21 cars aren't simulated one by one; the matrix stands in for "the field."</li>
-        <li><b>DNF is permanent</b> (an <em>absorbing state</em>). Our data has a noticeably higher DNF rate than a typical real race, and we kept it as is.</li>
+        <li><b>DNF is permanent</b> (an <em>absorbing state</em>). Over a full race, the chance of a DNF ranges from about 5% (starting P1 on Hards) to over 30% (starting at the back).</li>
         <li><b>A pit lap</b> uses our data on where cars ended up after changing compounds. Usually that means losing a few places.</li>
       </ul>
     </details>
@@ -182,7 +182,7 @@
           <li><b>Three big blocks.</b> Staying on the same tire is the big square for that compound. The small off-block entries are <em>pit stops</em>, where a car changes compound (about 1% per lap).</li>
           <li><b>The DNF column</b> on the far right: once you're in DNF you stay there. It's an <em>absorbing state</em>, so its row is a single 1.</li>
         </ul>
-        <p class="small muted">Color uses a square-root scale so the small probabilities show up. Each row was rescaled to sum to exactly 1 (in the raw spreadsheet the DNF column was added on top of rows that already summed to 1).</p>
+        <p class="small muted">Color uses a square-root scale so the small probabilities show up. Every row, DNF included, sums to exactly 1.</p>
       </div>
     </div>
   </article>
@@ -255,7 +255,7 @@
       <li><b>Add tire age to the state</b>, e.g. (position, compound, laps on tire). The chain stays Markov, but the matrix grows to thousands of states. That's the classic trade-off of bigger, more realistic states against needing more data per state.</li>
       <li><b>Different matrices for different race phases</b> (opening laps, middle, final laps) to capture lap-1 chaos and late-race fades.</li>
       <li><b>More races of data.</b> Some states (e.g. pitting from P21) have few or no observations, so their probabilities are noisy or missing.</li>
-      <li><b>Model the DNF rate separately</b> so mechanical failures and crashes don't get bundled into the position data. Our DNF rate is higher than a typical race's.</li>
+      <li><b>Model the DNF rate separately</b> so mechanical failures and crashes don't get bundled into the position data. Right now many states have a DNF chance of exactly 0 because no car in our data retired from them.</li>
     </ul>
     <h3>All the assumptions in one place</h3>
     <ul class="assume-list" id="assume-copy"></ul>

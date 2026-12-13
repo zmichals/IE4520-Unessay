@@ -8,7 +8,7 @@ const NS = 67;
 const DNF = 66;
 const LAPS = 52;
 
-// Rescale every row to sum to 1 (the spreadsheet's DNF column sits on top of rows that already sum to 1).
+// Rescale every row to sum to exactly 1 (guards against rounding in the spreadsheet).
 const P = MATRIX.map((row) => {
   const s = row.reduce((a, b) => a + b, 0);
   return row.map((v) => v / s);
