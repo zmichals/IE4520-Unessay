@@ -40,4 +40,4 @@ python build_matrix.py
 
 - **Every row sums to 1**, DNF included. `model.js` still divides each row by its total as a safeguard against rounding.
 - **Stay-out lap:** the same-compound block of the row plus DNF, renormalized.
-- **Pit lap:** the row's entries for the new compound (where cars that changed compound ended up), scaled by 1 − P(DNF). If the data has no pit stop from that exact (position, compound) to that compound, we use the pooled distribution of places lost across all observed stops instead (about 2.9 places on average).
+- **Pit lap:** you drop a fixed number of places (`PIT_LOSS` in `model.js`, by from-compound and to-compound; compound changes averaged from the matrix, same-compound stops use the overall average of about 3). The DNF chance is the same as on a normal lap.

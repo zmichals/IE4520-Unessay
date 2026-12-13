@@ -41,7 +41,7 @@
       <ol class="howto">
         <li><b>Pick a grid slot and a starting tire.</b></li>
         <li><b>Run laps.</b> Each click advances one lap (one step of the chain).</li>
-        <li><b>Pit once or twice</b> and switch compounds. F1 rules: at least one stop and at least two different compounds.</li>
+        <li><b>Pit once or twice.</b> Each stop costs a set number of places. F1 rules: at least one stop and at least two different compounds over the race.</li>
         <li><b>Take the checkered flag</b> (or not). Then open <em>Behind the scenes</em> to see the math behind your race.</li>
       </ol>
     </div>
@@ -68,7 +68,7 @@
         <li><b>Probabilities come from historical data.</b> Safety cars, rain, and crashes are only included to the extent they show up, averaged, in that data.</li>
         <li><b>Only your car is modeled.</b> The other 21 cars aren't simulated one by one; the matrix stands in for "the field."</li>
         <li><b>DNF is permanent</b> (an <em>absorbing state</em>). Over a full race, the chance of a DNF ranges from about 5% (starting P1 on Hards) to over 30% (starting at the back).</li>
-        <li><b>A pit lap</b> uses our data on where cars ended up after changing compounds. Usually that means losing a few places.</li>
+        <li><b>A pit stop costs a fixed number of places</b> (2 to 4, depending on which tires you switch between), averaged from the pit stops in our data.</li>
       </ul>
     </details>
   </div>
@@ -109,6 +109,7 @@
             <span><i class="sw sw-hold"></i>Hold</span>
             <span><i class="sw sw-lose"></i>Lose places</span>
             <span><i class="sw sw-dnf"></i>DNF</span>
+            <span>Pit stops cost a fixed number of places (table in Behind the scenes, section 4)</span>
           </div>
         </div>
 
@@ -209,8 +210,12 @@
     <p id="yours-intro">In the game you choose when to pit, so we can't just use <span class="math">P</span>. We split it into two kinds of one-lap matrices:</p>
     <ul>
       <li><b>Stay-out matrices</b> <span class="math">S, M, H</span>: the same-compound block of <span class="math">P</span> plus the DNF column, with each row rescaled to sum to 1. "I'm on Softs and I'm not stopping."</li>
-      <li><b>Pit matrices</b> such as <span class="math">B<sub>S&rarr;M</sub></span>: built from the rows' pit-stop entries (the off-block cells), keeping the row's DNF chance. Where our data has no pit stop from that exact position, we use the average "places lost in a stop" across all the pit stops we observed.</li>
+      <li><b>Pit matrices</b> such as <span class="math">B<sub>S&rarr;M</sub></span>: on a pit lap you drop back a fixed number of places onto the new tire (never past P22). You keep the same small DNF chance as a normal lap. Each row of <span class="math">B</span> has just two non-zero entries: "lose <i>k</i> places" and "DNF."</li>
     </ul>
+    <div class="loss-wrap">
+      <table class="loss-table" id="loss-table"></table>
+      <p class="small muted">Places lost per stop. Compound changes are averaged from the pit-stop cells of our matrix and rounded. Same-compound stops (marked *) don't show up in the matrix, because they hide inside the "stayed on the same tire" block, so they use the overall average of about 3.</p>
+    </div>
     <p>Your strategy becomes a product of matrices, one per lap. The odds now change from lap to lap, which makes this a <em>time-inhomogeneous</em> Markov chain:</p>
     <div class="eq" id="yours-eq"></div>
 
@@ -254,7 +259,7 @@
     <ul>
       <li><b>Add tire age to the state</b>, e.g. (position, compound, laps on tire). The chain stays Markov, but the matrix grows to thousands of states. That's the classic trade-off of bigger, more realistic states against needing more data per state.</li>
       <li><b>Different matrices for different race phases</b> (opening laps, middle, final laps) to capture lap-1 chaos and late-race fades.</li>
-      <li><b>More races of data.</b> Some states (e.g. pitting from P21) have few or no observations, so their probabilities are noisy or missing.</li>
+      <li><b>More races of data.</b> Some states have few observations, so their probabilities are noisy. With more data, pit-stop losses could depend on position too, instead of one number per tire change.</li>
       <li><b>Model the DNF rate separately</b> so mechanical failures and crashes don't get bundled into the position data. Right now many states have a DNF chance of exactly 0 because no car in our data retired from them.</li>
     </ul>
     <h3>All the assumptions in one place</h3>

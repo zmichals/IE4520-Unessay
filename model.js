@@ -18,29 +18,14 @@ const idx = (pos, t) => TIRES.indexOf(t) * NPOS + pos - 1;
 const posOf = (s) => (s === DNF ? null : (s % NPOS) + 1);
 const tireOf = (s) => (s === DNF ? null : TIRES[Math.floor(s / NPOS)]);
 
-// Pooled "places lost in a pit stop" distribution over every off-block (compound-change) entry of P.
-const PIT_SHIFT = (() => {
-  const m = new Map();
-  let tot = 0;
-  for (let a = 0; a < 3; a++)
-    for (let b = 0; b < 3; b++) {
-      if (a === b) continue;
-      for (let i = 0; i < NPOS; i++)
-        for (let j = 0; j < NPOS; j++) {
-          const v = P[a * NPOS + i][b * NPOS + j];
-          if (v > 0) { m.set(j - i, (m.get(j - i) || 0) + v); tot += v; }
-        }
-    }
-  for (const [k, v] of m) m.set(k, v / tot);
-  return m;
-})();
-const PIT_SHIFT_MEAN = [...PIT_SHIFT].reduce((a, [k, v]) => a + k * v, 0);
-
-function pitHasData(s, u) {
-  const ui = TIRES.indexOf(u);
-  for (let j = 0; j < NPOS; j++) if (P[s][ui * NPOS + j] > 0) return true;
-  return false;
-}
+// Places lost in a pit stop, by [from compound][to compound]. Edit these to change the game.
+// Compound changes: averaged from the off-block (pit stop) entries of our matrix, rounded.
+// Same-compound stops can't be seen in the matrix, so they use the overall average (2.9 -> 3).
+const PIT_LOSS = {
+  S: { S: 3, M: 3, H: 4 },
+  M: { S: 2, M: 3, H: 3 },
+  H: { S: 2, M: 4, H: 3 },
+};
 
 // One-lap transition distribution from state s.
 // action: "stay" (keep tire), a compound letter (pit for that compound), or "full" (raw matrix P).
@@ -61,21 +46,11 @@ function transRow(s, action) {
     for (let j = b * NPOS; j < (b + 1) * NPOS; j++) out[j] = row[j] / sum;
     out[DNF] = row[DNF] / sum;
   } else {
-    const u = TIRES.indexOf(action);
-    const row = P[s];
-    const d = row[DNF];
+    // Pit lap: same DNF chance as a normal lap; otherwise drop exactly PIT_LOSS places onto the new tire.
+    const d = P[s][DNF];
+    const np = Math.min(NPOS, posOf(s) + PIT_LOSS[tireOf(s)][action]);
     out[DNF] = d;
-    let sum = 0;
-    for (let j = 0; j < NPOS; j++) sum += row[u * NPOS + j];
-    if (sum > 0) {
-      for (let j = 0; j < NPOS; j++) out[u * NPOS + j] = ((1 - d) * row[u * NPOS + j]) / sum;
-    } else {
-      const pos = posOf(s);
-      for (const [shift, w] of PIT_SHIFT) {
-        const np = Math.min(NPOS, Math.max(1, pos + shift));
-        out[u * NPOS + np - 1] += (1 - d) * w;
-      }
-    }
+    out[idx(np, action)] = 1 - d;
   }
   _rows.set(k, out);
   return out;
@@ -165,5 +140,5 @@ function lapOdds(s, action) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { P, idx, posOf, tireOf, transRow, step, exactPath, simulate, summarize, lapOdds, pitHasData, PIT_SHIFT, PIT_SHIFT_MEAN, NPOS, TIRES, DNF, LAPS };
+  module.exports = { P, idx, posOf, tireOf, transRow, step, exactPath, simulate, summarize, lapOdds, PIT_LOSS, NPOS, TIRES, DNF, LAPS };
 }

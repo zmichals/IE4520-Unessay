@@ -283,3 +283,13 @@ input:disabled, select:disabled { opacity: .4; }
   .topbar { padding: 10px 14px; }
   main { padding: 14px; }
 }
+
+/* pit loss table */
+.loss-wrap { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; margin: 8px 0 14px; }
+.loss-wrap p { flex: 1; min-width: 240px; margin: 0; }
+.loss-table { border-collapse: collapse; font-size: 14px; }
+.loss-table th, .loss-table td { padding: 6px 12px; border: 1px solid var(--border); text-align: center; white-space: nowrap; }
+.loss-table th { background: var(--surface-2); color: var(--text-secondary); font-weight: 600; }
+.loss-table td { font-weight: 800; font-variant-numeric: tabular-nums; }
+.loss-table .tire { width: 16px; height: 16px; font-size: 8px; border-width: 2px; vertical-align: middle; }
+.pit-out { font-size: 14px; color: var(--text-primary); }

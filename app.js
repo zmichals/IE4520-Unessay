@@ -64,8 +64,17 @@ function startRace() {
 
 const curTire = () => tireOf(G.s) || G.history[G.history.length - 1].tire;
 const curPos = () => posOf(G.s);
-const mustPit = () => !G.done && G.pits.length === 0 && G.lap === LAPS - 2; // next lap is 51: last legal stop
-const canPit = (t) => !G.done && G.pits.length < 2 && G.lap < LAPS - 1 && t !== curTire();
+// F1 rule: at least one stop and at least two different compounds. Lap 51 is the last lap you can stop on.
+const oneCompound = () => new Set([G.startTire, ...G.pits.map((p) => p.tire)]).size === 1;
+const lastStopChance = () => G.pits.length === 1 || G.lap === LAPS - 2; // this stop is your last chance to switch
+const mustPit = () => !G.done && oneCompound() && G.lap === LAPS - 2;
+const canPit = (t) => !G.done && G.pits.length < 2 && G.lap < LAPS - 1 && !(t === curTire() && oneCompound() && lastStopChance());
+function pitBlockReason(t) {
+  if (G.pits.length >= 2) return "Max two stops";
+  if (G.lap >= LAPS - 1) return "Too late to stop";
+  if (t === curTire() && oneCompound() && lastStopChance()) return "F1 rules: you must use a second compound";
+  return `Pit on the next lap: lose ${PIT_LOSS[curTire()][t]} places`;
+}
 
 function runLap(action = "stay") {
   if (G.done) return;
@@ -156,14 +165,21 @@ function renderOdds() {
   const t = curTire(), p = curPos();
   $("odds-src").innerHTML = `from the row for <b>(P${p}, ${TIRE_NAME[t]})</b> of our matrix`;
   const opts = [{ a: "stay", label: "Stay out" }].concat(
-    TIRES.filter((x) => x !== t).map((x) => ({ a: x, label: `Box for ${TIRE_NAME[x]}s`, disabled: !canPit(x) })),
+    TIRES.map((x) => ({ a: x, label: `Box for ${TIRE_NAME[x]}s`, disabled: !canPit(x) })),
   );
   box.innerHTML = opts.map(({ a, label, disabled }) => {
     const o = lapOdds(G.s, a);
+    if (a !== "stay") {
+      const loss = PIT_LOSS[t][a], np = Math.min(NPOS, p + loss);
+      return `<div class="odds-row${disabled ? " dim" : ""}" title="${pitBlockReason(a)}">
+        <div class="odds-label">${tireBadge(a)}${label}</div>
+        <div class="pit-out">Rejoin in <b>P${np}</b> on ${TIRE_NAME[a]}s <span class="down">&minus;${np - p}</span>${np - p < loss ? ` <span class="muted small">(can't drop past P22)</span>` : ""}</div>
+        <div class="odds-num small">DNF ${pct(o.dnf, 1)}</div>
+      </div>`;
+    }
     const seg = (v, cls, name) => v > 0.0005 ? `<span class="seg ${cls}" style="flex:${v}" title="${name}: ${pct(v)}">${v >= 0.07 ? pct(v, 0) : ""}</span>` : "";
-    const fallback = a !== "stay" && !pitHasData(G.s, a) ? ` <span class="small muted" title="No pit stop from this exact state in our data, so we use the average pit-stop loss">*avg stop</span>` : "";
     return `<div class="odds-row${disabled ? " dim" : ""}">
-      <div class="odds-label">${a === "stay" ? "" : tireBadge(a)}${label}${fallback}</div>
+      <div class="odds-label">${a === "stay" ? "" : tireBadge(a)}${label}</div>
       <div class="odds-bar">${seg(o.gain, "gain", "Gain")}${seg(o.hold, "hold", "Hold")}${seg(o.lose, "lose", "Lose")}${seg(o.dnf, "dnf", "DNF")}</div>
       <div class="odds-num small">${pct(o.gain, 0)} / ${pct(o.hold, 0)} / ${pct(o.lose, 0)} / ${pct(o.dnf, 1)}</div>
     </div>`;
@@ -183,7 +199,7 @@ function renderControls() {
     b.className = "btn btn-pit" + (mustPit() && canPit(t) ? " pulse" : "");
     b.innerHTML = `${tireBadge(t)} Box for ${TIRE_NAME[t]}s`;
     b.disabled = !canPit(t) || !!autoTimer;
-    b.title = t === curTire() ? "You're already on this compound" : G.pits.length >= 2 ? "Max two stops" : G.lap >= LAPS - 1 ? "Too late to stop" : "Pit on the next lap";
+    b.title = pitBlockReason(t);
     b.onclick = () => runLap(t);
     row.appendChild(b);
   });
@@ -269,10 +285,12 @@ const Math_ = {
       $(id).addEventListener("change", () => this.readEditor()));
     $("btn-sim").onclick = () => { this.runSims(1000); this.renderYours(); };
     this.writeEditor();
+    $("loss-table").innerHTML = `<tr><th>From &darr; / To &rarr;</th>${TIRES.map((t) => `<th>${tireBadge(t)} ${TIRE_NAME[t]}</th>`).join("")}</tr>` +
+      TIRES.map((a) => `<tr><th>${tireBadge(a)} ${TIRE_NAME[a]}</th>${TIRES.map((b) => `<td>&minus;${PIT_LOSS[a][b]}${a === b ? "*" : ""}</td>`).join("")}</tr>`).join("");
     // copy the assumption list from the setup screen + two technical notes
     $("assume-copy").innerHTML = document.querySelector(".setup .assume-list").innerHTML +
       `<li><b>DNF comes from the data, too.</b> Many states never saw a retirement in our data, so the matrix gives them a 0% chance of DNF on any lap. With more races of data, those zeros would likely become small numbers.</li>` +
-      `<li><b>Missing pit data.</b> Where no car in our data changed from one specific compound to another at a specific position, a stop uses the average pit-stop outcome across all observed stops (about ${PIT_SHIFT_MEAN.toFixed(1)} places lost).</li>`;
+      `<li><b>Pit stop losses are fixed numbers</b> (see the table in section 4), averaged from the pit stops in our data. Real stops vary with traffic, pit crew speed, and safety cars.</li>`;
   },
 
   writeEditor() {
@@ -294,9 +312,8 @@ const Math_ = {
     $("st-l2").disabled = $("st-t2").disabled = !two;
     let err = "";
     if (!(l1 >= 1 && l1 <= 51)) err = "Stop 1 must be on lap 1–51.";
-    else if (t1 === s.tire) err = "Stop 1 has to switch to a different compound.";
     else if (two && !(l2 > l1 && l2 <= 51)) err = "Stop 2 must come after stop 1 and by lap 51.";
-    else if (two && t2 === t1) err = "Stop 2 has to switch to a different compound.";
+    else if (new Set([s.tire, t1].concat(two ? [t2] : [])).size < 2) err = "F1 rules: you have to use at least two different compounds.";
     $("st-err").textContent = err;
     $("st-err").classList.toggle("hidden", !err);
     if (err) return;
