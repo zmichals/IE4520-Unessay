@@ -1,0 +1,5 @@
+# Files PyScript copies into the browser's Python so main.py can use them.
+[files]
+"matrix.json" = ""
+"model.py" = ""
+"charts.py" = ""

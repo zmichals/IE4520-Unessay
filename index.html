@@ -4,9 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>52 Laps: A Markov Chain Grand Prix</title>
+<!-- PyScript: runs our Python files (main.py, model.py, charts.py) inside the browser -->
+<link rel="stylesheet" href="https://pyscript.net/releases/2026.7.3/core.css">
+<script type="module" src="https://pyscript.net/releases/2026.7.3/core.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+
+<!-- Shown while the browser downloads Python (first visit takes a few seconds) -->
+<div id="loading" class="loading">
+  <span class="flag" aria-hidden="true"></span>
+  <p><b>Warming up the tires&hellip;</b><br><span class="muted small">Loading Python in your browser. The first visit takes a few seconds.</span></p>
+</div>
 
 <header class="topbar">
   <div class="brand">
@@ -16,19 +25,19 @@
       <div class="brand-sub">A Markov chain Grand Prix &middot; British GP</div>
     </div>
   </div>
-  <nav class="tabs" role="tablist">
-    <button class="tab active" role="tab" data-tab="race" aria-selected="true">Race</button>
-    <button class="tab" role="tab" data-tab="math" aria-selected="false">Behind the scenes</button>
+  <nav class="tabs">
+    <button class="tab active" data-tab="race">Race</button>
+    <button class="tab" data-tab="math">Behind the scenes</button>
   </nav>
 </header>
 
 <main>
 <!-- =========================== RACE TAB =========================== -->
-<section id="tab-race" class="tabpanel">
+<section id="tab-race">
 
-  <!-- ---------- setup ---------- -->
-  <div id="setup" class="setup">
-    <div class="setup-intro card">
+  <!-- ---------- setup screen ---------- -->
+  <div id="setup">
+    <div class="card">
       <p class="eyebrow">For IE sophomores who haven't taken Stochastic Modeling yet</p>
       <h1>Can you win a Grand Prix that runs on probability?</h1>
       <p class="lede">
@@ -40,21 +49,25 @@
       </p>
       <ol class="howto">
         <li><b>Pick a grid slot and a starting tire.</b></li>
-        <li><b>Run laps.</b> Each click advances one lap (one step of the chain).</li>
-        <li><b>Pit once or twice.</b> Each stop costs a set number of places. F1 rules: at least one stop and at least two different compounds over the race.</li>
-        <li><b>Take the checkered flag</b> (or not). Then open <em>Behind the scenes</em> to see the math behind your race.</li>
+        <li><b>Run laps.</b> Each lap is one step of the chain.</li>
+        <li><b>Pit once or twice.</b> Each stop costs a set number of places. F1 rules: at least one stop and at least two different tires over the race.</li>
+        <li><b>Take the checkered flag</b> (or not). Then open <em>Behind the scenes</em> to see how it works.</li>
       </ol>
     </div>
 
     <div class="setup-grid">
       <div class="card">
-        <h2>Starting grid</h2>
-        <div id="grid-picker" class="grid-picker" aria-label="Choose starting position"></div>
+        <h2>Starting position</h2>
+        <select id="start-pos" class="big-select"></select>
+        <p class="small muted">P1 is pole position; P22 is the back of the grid.</p>
       </div>
       <div class="card">
         <h2>Starting tire</h2>
-        <div id="tire-picker" class="tire-picker"></div>
-        <p class="small muted" id="tire-hint"></p>
+        <div class="tire-picker">
+          <button class="tire-btn" data-tire="S"><span class="tire tire-S tire-big">S</span><span><b>Soft</b><br><span class="small muted">Grippy, quick out of the blocks</span></span></button>
+          <button class="tire-btn active" data-tire="M"><span class="tire tire-M tire-big">M</span><span><b>Medium</b><br><span class="small muted">The all-rounder</span></span></button>
+          <button class="tire-btn" data-tire="H"><span class="tire tire-H tire-big">H</span><span><b>Hard</b><br><span class="small muted">Durable and steady</span></span></button>
+        </div>
         <button id="btn-start" class="btn btn-primary btn-big">Lights out &rarr;</button>
       </div>
     </div>
@@ -73,14 +86,14 @@
     </details>
   </div>
 
-  <!-- ---------- race ---------- -->
-  <div id="race" class="race hidden">
+  <!-- ---------- race screen ---------- -->
+  <div id="race" class="hidden">
     <div class="race-head card">
       <div class="stat"><div class="stat-label">Lap</div><div class="stat-value"><span id="lap-now">0</span><span class="muted">/52</span></div></div>
       <div class="stat"><div class="stat-label">Position</div><div class="stat-value" id="pos-now">P1</div></div>
       <div class="stat"><div class="stat-label">Tire</div><div class="stat-value" id="tire-now"></div></div>
       <div class="stat"><div class="stat-label">Stops</div><div class="stat-value"><span id="stops-now">0</span><span class="muted">/2</span></div></div>
-      <div class="lapbar" aria-hidden="true"><div id="lapbar-fill"></div></div>
+      <div class="lapbar"><div id="lapbar-fill"></div></div>
     </div>
 
     <div class="race-body">
@@ -95,7 +108,7 @@
             <h3>Your race so far</h3>
             <div class="legend" id="trace-legend"></div>
           </div>
-          <div id="trace" class="chart chart-trace"></div>
+          <div id="trace" class="chart"></div>
         </div>
 
         <div class="card">
@@ -114,24 +127,28 @@
         </div>
 
         <div class="card controls">
-          <div id="must-pit" class="banner hidden">Final chance: you haven't made your mandatory stop. Box this lap!</div>
+          <div id="must-pit" class="banner hidden">Final chance: you haven't used a second tire yet. Box this lap!</div>
           <div class="btn-row">
             <button id="btn-lap" class="btn btn-primary">Run 1 lap</button>
             <button id="btn-5" class="btn">Run 5 laps</button>
-            <button id="btn-flag" class="btn">Run to next decision</button>
+            <button id="btn-10" class="btn">Run 10 laps</button>
           </div>
-          <div class="btn-row" id="pit-row"></div>
+          <div class="btn-row">
+            <button class="btn btn-pit" data-tire="S"><span class="tire tire-S">S</span> Box for Softs</button>
+            <button class="btn btn-pit" data-tire="M"><span class="tire tire-M">M</span> Box for Mediums</button>
+            <button class="btn btn-pit" data-tire="H"><span class="tire tire-H">H</span> Box for Hards</button>
+          </div>
           <ol id="log" class="log"></ol>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ---------- result ---------- -->
-  <div id="result" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
+  <!-- ---------- result popup ---------- -->
+  <div id="result" class="modal hidden">
     <div class="modal-box card">
       <p class="eyebrow" id="result-eyebrow">Checkered flag</p>
-      <h2 id="result-title">P4</h2>
+      <h2 id="result-title"></h2>
       <p id="result-text" class="lede"></p>
       <div id="result-stats" class="result-stats"></div>
       <div class="btn-row">
@@ -142,8 +159,8 @@
   </div>
 </section>
 
-<!-- =========================== MATH TAB =========================== -->
-<section id="tab-math" class="tabpanel hidden">
+<!-- =========================== BEHIND THE SCENES TAB =========================== -->
+<section id="tab-math" class="hidden">
   <nav class="toc card">
     <a href="#m-idea">1. What's a Markov chain?</a>
     <a href="#m-matrix">2. Our matrix</a>
@@ -172,7 +189,6 @@
     <div class="heat-wrap">
       <div id="heatmap" class="heatmap"></div>
       <div class="heat-notes">
-        <div id="heat-readout" class="readout">Hover over the matrix</div>
         <h4>What to notice</h4>
         <ul class="small">
           <li><b>The bright diagonal line:</b> most laps, nothing changes. You keep your position about 75&ndash;80% of the time.</li>
@@ -188,14 +204,14 @@
     <h2>Predicting the finish, lap by lap</h2>
     <p>Pick a starting spot and drag the slider. At lap 0 you're certain of your position. Every lap the matrix spreads the possibilities out a little more, and the DNF bar slowly grows. Lap 52 is our answer: the chance of every finishing position. (Here pit stops happen at random, as often as they did in our data.)</p>
     <div class="controls-row">
-      <label>Start position <select id="pw-pos"></select></label>
-      <label>Start tire <select id="pw-tire"></select></label>
-      <label class="grow">After lap <b id="pw-n-label">52</b>
-        <input type="range" id="pw-n" min="0" max="52" value="52">
+      <label>Start position <select id="pred-pos"></select></label>
+      <label>Start tire <select id="pred-tire"></select></label>
+      <label class="grow">After lap <b id="pred-lap-label">52</b>
+        <input type="range" id="pred-lap" min="0" max="52" value="52">
       </label>
     </div>
-    <div class="kpis" id="pw-kpis"></div>
-    <div id="pw-chart" class="chart chart-dist"></div>
+    <div class="kpis" id="pred-kpis"></div>
+    <div id="pred-chart" class="chart"></div>
   </article>
 
   <article class="card prose" id="m-sim">
@@ -204,14 +220,14 @@
     <p>Your race in the game was one roll of the dice. Here the computer runs the same strategy 1,000 times, lap by lap, with the same matrix, and counts where you finished. The chart shows how often each result happened.</p>
 
     <div class="strategy card inset">
-      <h4>Strategy <span class="small muted" id="strat-source">(example: play a race to load yours)</span></h4>
+      <h4>Strategy <span class="small muted" id="strat-source"></span></h4>
       <div class="controls-row">
-        <label>Start <select id="st-pos"></select></label>
-        <label>on <select id="st-tire"></select></label>
-        <label>Stop 1: lap <input type="number" id="st-l1" min="1" max="51"></label>
-        <label>&rarr; <select id="st-t1"></select></label>
-        <label><input type="checkbox" id="st-two"> Stop 2: lap <input type="number" id="st-l2" min="2" max="51"></label>
-        <label>&rarr; <select id="st-t2"></select></label>
+        <label>Start <select id="st-pos" class="st-input"></select></label>
+        <label>on <select id="st-tire" class="st-input"></select></label>
+        <label>Stop 1: lap <input type="number" id="st-l1" class="st-input" min="1" max="51"></label>
+        <label>&rarr; <select id="st-t1" class="st-input"></select></label>
+        <label><input type="checkbox" id="st-two" class="st-input"> Stop 2: lap <input type="number" id="st-l2" class="st-input" min="2" max="51"></label>
+        <label>&rarr; <select id="st-t2" class="st-input"></select></label>
         <button id="btn-sim" class="btn btn-primary btn-small">Run 1,000 races</button>
       </div>
       <p class="small warn hidden" id="st-err"></p>
@@ -231,7 +247,7 @@
         <span id="leg-you" class="hidden"><i class="sw sw-you"></i>Your actual finish</span>
       </div>
     </div>
-    <div id="sim-chart" class="chart chart-dist"></div>
+    <div id="sim-chart" class="chart"></div>
     <p class="callout" id="sim-note"></p>
   </article>
 </section>
@@ -241,11 +257,7 @@
   IE 4520 Stochastic Modeling &middot; Final project unessay &middot; Audience: IE sophomores who haven't taken Stochastic Modeling yet.
 </footer>
 
-<div id="tip" class="tip hidden" role="tooltip"></div>
-
-<script src="matrix.js"></script>
-<script src="model.js"></script>
-<script src="charts.js"></script>
-<script src="app.js"></script>
+<!-- Our Python program. pyscript.toml tells PyScript which other files main.py needs. -->
+<script type="py" src="main.py" config="pyscript.toml"></script>
 </body>
 </html>

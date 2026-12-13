@@ -115,19 +115,9 @@ main { max-width: 1180px; margin: 0 auto; padding: 24px; }
 .setup-intro h1 { max-width: 22ch; }
 .howto { padding-left: 20px; margin: 12px 0 0; color: #d6d6d6; }
 .howto li { margin: 4px 0; }
-.setup-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
+.setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
 .setup-grid .card { margin-bottom: 0; }
 .setup-grid + * { margin-top: 16px; }
-.grid-picker { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 18px; padding: 2px 2px 16px; }
-.slot {
-  font: inherit; font-weight: 700; cursor: pointer; font-size: 13px;
-  padding: 4px 10px; text-align: left;
-  background: var(--surface-2); color: var(--text-secondary);
-  border: 1px solid var(--border); border-left: 3px solid #444; border-radius: 6px;
-}
-.slot.even { transform: translateY(14px); }
-.slot:hover { color: var(--text-primary); }
-.slot.active { background: var(--surface-3); color: #fff; border-left-color: var(--accent); }
 .tire-picker { display: grid; gap: 8px; }
 .tire-btn {
   font: inherit; cursor: pointer; text-align: left; color: var(--text-primary);
@@ -239,10 +229,8 @@ main { max-width: 1180px; margin: 0 auto; padding: 24px; }
 }
 .eq-note { font-family: system-ui, sans-serif; margin-top: 6px; }
 .heat-wrap { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
-.heatmap canvas { display: block; cursor: crosshair; }
 .heat-notes { flex: 1; min-width: 260px; }
 .heat-notes li { margin: 6px 0; }
-.readout { background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; min-height: 64px; font-size: 14px; margin-bottom: 14px; }
 .controls-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
 .controls-row label { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text-secondary); }
 .controls-row .grow { flex: 1; min-width: 240px; }
@@ -262,13 +250,7 @@ input:disabled, select:disabled { opacity: .4; }
 .strategy h4 { margin-bottom: 0; }
 .callout { border-left: 3px solid var(--accent-2); background: var(--surface-2); padding: 12px 16px; border-radius: 0 9px 9px 0; }
 
-/* ---------- tooltip / footer ---------- */
-.tip {
-  position: fixed; z-index: 50; pointer-events: none;
-  background: #0b0b0c; border: 1px solid #444; border-radius: 8px;
-  padding: 8px 10px; font-size: 13px; line-height: 1.45; max-width: 280px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
-}
+/* ---------- footer ---------- */
 .foot { text-align: center; color: var(--text-secondary); font-size: 12px; padding: 24px; }
 
 @media (max-width: 860px) {
@@ -294,3 +276,19 @@ input:disabled, select:disabled { opacity: .4; }
 .loss-details { margin-top: 6px; }
 .loss-details summary { cursor: pointer; color: var(--text-secondary); }
 .loss-details .loss-wrap { margin-top: 10px; }
+
+/* loading screen (hidden by main.py once Python is ready) */
+.loading { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; }
+.loading .flag { width: 54px; height: 38px; animation: wave 1s ease-in-out infinite alternate; }
+@keyframes wave { to { transform: rotate(-8deg) translateY(-4px); } }
+
+/* starting-position dropdown */
+.big-select { font-size: 18px; font-weight: 700; padding: 10px 14px; width: 100%; max-width: 260px; }
+
+/* tire colors in legends */
+.sw-S { background: var(--tire-s); } .sw-M { background: var(--tire-m); } .sw-H { background: var(--tire-h); }
+
+/* heatmap (SVG) */
+.heat { display: block; max-width: 100%; height: auto; }
+.heat rect:hover { stroke: #fff; stroke-width: 1; }
+.heat-line { stroke: var(--text-secondary); stroke-width: 1; }
