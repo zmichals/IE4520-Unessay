@@ -269,8 +269,7 @@ def summarize(chances):
     Pseudocode:
         by_position[p] = chance of P(p) on any tire  (add up the 3 tire states)
         win     = by_position[1]
-        podium  = by_position[1] + [2] + [3]
-        top10   = by_position[1] + ... + [10]
+        podium  = by_position[1] + [2] + [3]      (top 3)
         dnf     = chances[DNF]
         average = average finishing position, counting only races you finish
     """
@@ -285,7 +284,6 @@ def summarize(chances):
         "by_position": by_position,
         "win": by_position[0],
         "podium": sum(by_position[:3]),
-        "top10": sum(by_position[:10]),
         "dnf": chances[DNF],
         "average": average,
     }

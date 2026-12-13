@@ -25,9 +25,12 @@ def percent(x, decimals=1):
 
 
 def nice_top(value):
-    """Round the top of a y-axis up to a tidy number like 10%, 15%, 20%..."""
-    for top in [0.03, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0]:
-        if top >= value * 1.08:
+    """
+    Pick the top of the y-axis: the first of these that's above the tallest bar.
+    Each one splits into 4 even steps (e.g. 12% -> 0%, 3%, 6%, 9%, 12%).
+    """
+    for top in [0.04, 0.08, 0.12, 0.2, 0.4, 0.6, 0.8, 1.0]:
+        if top >= value * 1.05:
             return top
     return 1.0
 
@@ -43,7 +46,7 @@ def finish_chart(by_position, dnf, marker=None, label="Chance"):
     Pseudocode:
         values = the 22 position values, then DNF
         top of the y-axis = a tidy number above the biggest value
-        draw 4-5 horizontal grid lines labeled with percentages
+        draw 4 even grid lines labeled with percentages
         for each of the 23 categories:
             bar height = value / top x plot height
             draw the bar (blue, or red for DNF) with a tooltip
@@ -67,10 +70,8 @@ def finish_chart(by_position, dnf, marker=None, label="Chance"):
     parts = [f'<svg viewBox="0 0 {W} {H}" width="100%">']
 
     # grid lines + y labels
-    whole = round(top * 100)
-    steps = 4 if whole % 4 == 0 else 5 if whole % 5 == 0 else 3 if whole % 3 == 0 else 4
-    for k in range(steps + 1):
-        v = top * k / steps
+    for k in range(5):
+        v = top * k / 4
         y = y_of(v)
         parts.append(f'<line x1="{left}" x2="{W - right}" y1="{y}" y2="{y}" class="{"axis" if k == 0 else "grid"}"/>')
         parts.append(f'<text x="{left - 6}" y="{y + 4}" class="tick" text-anchor="end">{v * 100:.0f}%</text>')
@@ -111,8 +112,8 @@ def race_chart(history):
         x-axis = lap 0..52, y-axis = P1 (top) .. P22 (bottom)
         for each lap after the start:
             draw a line from last lap's position to this lap's, in this lap's tire color
-        on pit laps:     draw a tire-colored circle with the tire letter
-        at the end:      a white dot (still racing) or a red X (DNF)
+        on pit laps:     draw a tire badge (white circle, tire-colored ring, tire letter)
+        at the end:      a dark dot (still racing) or a red X (DNF)
         every point gets a tooltip
     """
     W, H = 760, 250
@@ -147,7 +148,7 @@ def race_chart(history):
         x, y = x_of(h["lap"]), y_of(h["position"])
         tip = f'{"Grid" if h["lap"] == 0 else "Lap " + str(h["lap"])}: P{h["position"]} on {TIRE_NAME[h["tire"]]}s' + (" (pit stop)" if h["pit"] else "")
         if h["pit"]:
-            parts.append(f'<g><title>{tip}</title><circle cx="{x}" cy="{y}" r="8" class="pitdot" style="fill:{TIRE_COLOR[h["tire"]]}"/>'
+            parts.append(f'<g><title>{tip}</title><circle cx="{x}" cy="{y}" r="8" class="pitdot" style="stroke:{TIRE_COLOR[h["tire"]]}"/>'
                          f'<text x="{x}" y="{y + 3.5}" class="pitletter" text-anchor="middle">{h["tire"]}</text></g>')
         else:
             parts.append(f'<g><title>{tip}</title><circle cx="{x}" cy="{y}" r="6" class="hit"/></g>')
@@ -166,12 +167,12 @@ def race_chart(history):
 
 
 # ----------------------------------------------------------------------------
-BLUES = ["#0e3d7e", "#1757ac", "#2370cd", "#338ced", "#6aabf1", "#9dc8f7", "#cce3fd"]
+BLUES = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]   # light -> dark
 
 
 def heat_color(p):
     """
-    Color for one probability: dark blue (small) to near-white (big).
+    Color for one probability: light blue (small) to dark blue (big).
     Uses the square root of p so the many small probabilities are still visible.
     """
     step = min(len(BLUES) - 1, int(p ** 0.5 * len(BLUES)))
@@ -189,7 +190,7 @@ def heatmap(P):
     The whole 67 x 67 transition matrix as a grid of colored squares.
 
     Pseudocode:
-        draw one dark background square for the whole matrix
+        draw one light gray background square for the whole matrix
         for every row i (where you are) and column j (where you'll be):
             if P[i][j] > 0:
                 draw a small square, colored by how big P[i][j] is,
@@ -199,7 +200,7 @@ def heatmap(P):
     cell, pad = 7, 26
     size = pad + NUM_STATES * cell
     parts = [f'<svg viewBox="0 0 {size + 14} {size + 2}" width="{size + 14}" class="heat">',
-             f'<rect x="{pad}" y="{pad}" width="{NUM_STATES * cell}" height="{NUM_STATES * cell}" fill="#222326"/>']
+             f'<rect x="{pad}" y="{pad}" width="{NUM_STATES * cell}" height="{NUM_STATES * cell}" fill="#f4f5f7"/>']
     for i in range(NUM_STATES):
         for j in range(NUM_STATES):
             p = P[i][j]

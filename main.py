@@ -10,7 +10,7 @@ HOW THE PAGE WORKS (pseudocode)
         3. redraws parts of the page        (by setting an element's innerHTML)
 
     RACE TAB
-        setup screen  -> pick start position + tire -> "Lights out"
+        setup screen  -> pick start position + tire -> "Start race"
         race screen   -> run laps / pit -> after lap 52 (or a DNF) show the result
     BEHIND THE SCENES TAB
         section 2: heatmap of the matrix
@@ -60,7 +60,7 @@ def stat_boxes(items):
     """HTML for a row of number boxes. items = [(label, value), ...]"""
     boxes = "".join(f'<div class="kpi"><div class="stat-label">{label}</div><div class="kpi-value">{value}</div></div>'
                     for label, value in items)
-    return boxes + '<div class="kpi-note small muted">*Average finishing position among the races where you finish.</div>'
+    return boxes + '<div class="kpi-note small muted">*Only counting races you finish.</div>'
 
 
 # ----------------------------------------------------------------------------
@@ -229,11 +229,6 @@ def on_one_lap(event):
     run_laps(1)
 
 
-@when("click", "#btn-5")
-def on_five_laps(event):
-    run_laps(5)
-
-
 @when("click", "#btn-10")
 def on_ten_laps(event):
     run_laps(10)
@@ -259,7 +254,6 @@ def draw_race():
     """
     Pseudocode:
         update the lap / position / tire / stops numbers at the top
-        redraw the running order (your car highlighted at your position)
         redraw the lap-by-lap chart
         redraw the odds for the next lap, and enable/disable the buttons
         show the last few lines of the lap log
@@ -272,17 +266,6 @@ def draw_race():
     page("tire-now").innerHTML = tire_badge(tire, big=True)
     page("stops-now").innerText = str(len(game["pits"]))
     page("lapbar-fill").style.width = f'{game["lap"] / LAPS * 100}%'
-
-    # running order
-    rows = []
-    for p in range(1, NUM_POSITIONS + 1):
-        if p == position:
-            rows.append(f'<li class="you"><span class="tp">{p}</span><span class="tn">YOU</span>{tire_badge(tire)}</li>')
-        else:
-            rows.append(f'<li><span class="tp">{p}</span><span class="tn ghost"></span></li>')
-    if position is None:
-        rows.append(f'<li class="you out"><span class="tp">&mdash;</span><span class="tn">YOU &middot; DNF</span>{tire_badge(tire)}</li>')
-    page("tower").innerHTML = "".join(rows)
 
     # chart + legend
     page("trace").innerHTML = race_chart(game["history"])
@@ -297,16 +280,16 @@ def draw_race():
     draw_buttons()
 
     log = "".join(f'<li><span class="lapno">L{lap}</span>{text}</li>' for lap, text in game["log"][:7])
-    page("log").innerHTML = log or '<li class="muted">Lights out! Run your first lap.</li>'
+    page("log").innerHTML = log or '<li class="muted">Race started! Click "Next lap".</li>'
 
 
 def draw_odds():
     """
-    The "Odds for the next lap" box.
+    The "Next lap odds" box.
 
     Pseudocode:
-        row 1 ("Stay out"): gain / hold / lose / DNF chances from your row of the matrix,
-                            drawn as a stacked bar
+        row 1 ("Stay out"): chances to move up / stay put / move down / DNF,
+                            from your row of the matrix, drawn as one colored bar
         rows 2-4 (one per tire): where a pit stop would put you
                             = your position + PIT_LOSS[current tire][new tire]
     """
@@ -316,11 +299,11 @@ def draw_odds():
         return
     tire = current_tire()
     position = position_of(game["state"])
-    page("odds-src").innerHTML = f"from the row for <b>(P{position}, {TIRE_NAME[tire]})</b> of our matrix"
+    page("odds-src").innerHTML = f"from the matrix row for <b>P{position} on {TIRE_NAME[tire]}s</b>"
 
     odds = lap_odds(game["state"], "stay")
     segments = ""
-    for key, name in [("gain", "Gain"), ("hold", "Hold"), ("lose", "Lose"), ("dnf", "DNF")]:
+    for key, name in [("gain", "Move up"), ("hold", "Stay put"), ("lose", "Move down"), ("dnf", "DNF")]:
         value = odds[key]
         if value > 0.0005:
             text = percent(value, 0) if value >= 0.07 else ""
@@ -333,17 +316,17 @@ def draw_odds():
     for new_tire in TIRES:
         new_position = min(NUM_POSITIONS, position + PIT_LOSS[tire][new_tire])
         dim = "" if can_pit(new_tire) else " dim"
-        html += (f'<div class="odds-row{dim}"><div class="odds-label">{tire_badge(new_tire)}Box for {TIRE_NAME[new_tire]}s</div>'
-                 f'<div class="pit-out">Rejoin in <b>P{new_position}</b> on {TIRE_NAME[new_tire]}s '
+        html += (f'<div class="odds-row{dim}"><div class="odds-label">{tire_badge(new_tire)}Pit for {TIRE_NAME[new_tire]}s</div>'
+                 f'<div class="pit-out">Drop to <b>P{new_position}</b> '
                  f'<span class="down">&minus;{new_position - position}</span></div>'
-                 f'<div class="odds-num small">DNF {percent(odds["dnf"])}</div></div>')
+                 f'<div class="odds-num small"></div></div>')
     page("odds").innerHTML = html
 
 
 def draw_buttons():
     """Enable or disable the lap and pit buttons based on the rules."""
     locked = game["done"] or must_pit_now()
-    for button_id in ["btn-lap", "btn-5", "btn-10"]:
+    for button_id in ["btn-lap", "btn-10"]:
         page(button_id).disabled = locked
     show("must-pit", must_pit_now())
     for button in document.querySelectorAll(".btn-pit"):
@@ -361,13 +344,13 @@ def show_result():
     Pseudocode:
         headline = "You finished P_" or "DNF on lap _"
         sentence describing the race (start, stops, finish)
-        exact chance (matrix math) of doing at least this well with the same strategy
-        a few number boxes, then show the popup
+        exact odds (matrix math) of doing at least this well with the same plan
+        three number boxes, then show the popup
     """
     finish = position_of(game["state"])
     exact = summarize(predict(game["start_position"], game["start_tire"], game["pits"])[LAPS])
 
-    page("result-eyebrow").innerText = "Checkered flag" if finish else "Retired"
+    page("result-eyebrow").innerText = "Race over" if finish else "Crashed out"
     page("result-title").innerText = f"You finished P{finish}" if finish else f'DNF on lap {game["dnf_lap"]}'
 
     stops = " and ".join(f"lap {lap} for {TIRE_NAME[t]}s" for lap, t in game["pits"].items())
@@ -376,16 +359,15 @@ def show_result():
         text += f", stopped on {stops}"
     if finish:
         at_least_this_good = sum(exact["by_position"][:finish])
-        text += (f", and took the flag in P{finish}. With that exact strategy, the matrix gives a "
-                 f"<b>{percent(at_least_this_good)}</b> chance of finishing P{finish} or better.")
+        text += (f", and finished P{finish}. The odds of doing this well or better with your plan: "
+                 f"<b>{percent(at_least_this_good)}</b>.")
     else:
-        text += (f', and retired on lap {game["dnf_lap"]}. '
-                 f'With that strategy, the matrix gives a <b>{percent(exact["dnf"])}</b> chance of a DNF.')
+        text += (f', and crashed out on lap {game["dnf_lap"]}. '
+                 f'The odds of a DNF with your plan: <b>{percent(exact["dnf"])}</b>.')
     page("result-text").innerHTML = text
 
-    positions = [h["position"] for h in game["history"] if h["position"] is not None]
     boxes = [("Start", f'P{game["start_position"]}'), ("Finish", f"P{finish}" if finish else "DNF"),
-             ("Best / worst", f"P{min(positions)} / P{max(positions)}"), ("Strategy's win chance", percent(exact["win"]))]
+             ("Odds of winning", percent(exact["win"]))]
     page("result-stats").innerHTML = "".join(
         f'<div class="stat"><div class="stat-label">{k}</div><div class="stat-value">{v}</div></div>' for k, v in boxes)
     show("btn-math", len(game["pits"]) > 0)
@@ -459,8 +441,8 @@ def draw_prediction():
     page("pred-lap-label").innerText = str(lap)
     s = summarize(predict(position, tire, random_pits=True)[lap])
     page("pred-kpis").innerHTML = stat_boxes([
-        ("Win", percent(s["win"])), ("Podium", percent(s["podium"])), ("Top 10", percent(s["top10"])),
-        ("DNF", percent(s["dnf"])), ("Average finish*", f'P{s["average"]:.1f}' if s["average"] else "&mdash;"),
+        ("Win", percent(s["win"])), ("Top 3", percent(s["podium"])), ("DNF", percent(s["dnf"])),
+        ("Average finish*", f'P{s["average"]:.1f}' if s["average"] else "&mdash;"),
     ])
     page("pred-chart").innerHTML = finish_chart(s["by_position"], s["dnf"], label="chance")
 
@@ -481,8 +463,7 @@ def fill_strategy_form():
     page("st-t2").disabled = not two
     show("st-err", False)
     page("btn-sim").disabled = False
-    page("strat-source").innerText = ("(from your race: edit it to try something else)" if strategy["from_game"]
-                                      else "(example: play a race to load yours)")
+    page("strat-source").innerText = ("(from your race)" if strategy["from_game"] else "(example: play a race to load yours)")
 
 
 @when("change", ".st-input")
@@ -572,8 +553,7 @@ def draw_simulation(counts, races_run):
     page("sim-n").innerText = f"{races_run:,}"
     page("sim-kpis").innerHTML = stat_boxes([
         ("Wins", counts[1]),
-        ("Podiums", counts[1] + counts[2] + counts[3]),
-        ("Top 10", sum(counts[p] for p in range(1, 11))),
+        ("Top 3", counts[1] + counts[2] + counts[3]),
         ("DNFs", counts["DNF"]),
         ("Average finish*", f"P{average:.1f}" if average else "&mdash;"),
     ])
@@ -587,22 +567,19 @@ def write_simulation_summary(counts):
     """
     Pseudocode:
         say how many races were won and how many ended in DNF
-        if this strategy came from the game: say what share of races your real result beat
-        compare with the exact matrix prediction, and mention the law of large numbers
+        if this plan came from the game: say what share of races your real result beat
+        compare with the exact matrix prediction (the law of large numbers)
     """
-    stops = " and ".join(f"lap {lap} for {TIRE_NAME[t]}s" for lap, t in sorted(strategy["pits"].items()))
-    text = (f'Starting P{strategy["position"]} on {TIRE_NAME[strategy["tire"]]}s and stopping on {stops}, '
-            f'you won <b>{counts[1]}</b> of {SIM_RACES} races and failed to finish <b>{counts["DNF"]}</b>. ')
+    text = f'Out of {SIM_RACES} races you won <b>{counts[1]}</b> and crashed out in <b>{counts["DNF"]}</b>. '
     actual = strategy["actual_finish"]
     if actual == "DNF":
-        text += f'Your real race ended in a DNF, which happened in {round(counts["DNF"] / SIM_RACES * 100)}% of these. '
+        text += "Your real race was one of the crashes. "
     elif actual is not None:
         worse = counts["DNF"] + sum(counts[p] for p in range(actual + 1, NUM_POSITIONS + 1))
-        text += f"Your real race (P{actual}) beat <b>{round(worse / SIM_RACES * 100)}%</b> of these. "
+        text += f"Your real race (P{actual}) beat <b>{round(worse / SIM_RACES * 100)}%</b> of them. "
     exact = summarize(predict(strategy["position"], strategy["tire"], strategy["pits"])[LAPS])
-    text += (f"Click <i>Run 1,000 races</i> again: the counts wobble a little each time but stay close to what the "
-             f"matrix math predicts ({percent(exact['win'])} wins, {percent(exact['dnf'])} DNFs). The more races you run, "
-             f"the closer they get. That's the <b>law of large numbers</b>.")
+    text += (f"The matrix math predicts {percent(exact['win'])} wins. Run it again: the numbers wiggle, "
+             f"but they stay close to the prediction. More races = closer (the <b>law of large numbers</b>).")
     page("sim-note").innerHTML = text
 
 
@@ -617,7 +594,7 @@ def fill_loss_table():
 
 
 # ============================================================================
-# START-UP: fill the dropdowns, then remove the loading screen
+# START-UP: fill the dropdowns
 # ============================================================================
 position_options = "".join(f'<option value="{p}">P{p}</option>' for p in range(1, NUM_POSITIONS + 1))
 tire_options = "".join(f'<option value="{t}">{TIRE_NAME[t]}</option>' for t in TIRES)
@@ -630,4 +607,3 @@ page("pred-pos").value = "10"
 page("pred-tire").value = "M"
 fill_strategy_form()
 fill_loss_table()
-show("loading", False)
