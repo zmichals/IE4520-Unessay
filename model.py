@@ -191,7 +191,7 @@ def predict(start_position, start_tire, pits=None, random_pits=False):
     Exact chances of every state after each lap.  Returns a list of 53 distributions:
     index 0 = the start, index 52 = the finish.
 
-    pits = {lap number: new tire}, e.g. {20: "H"} means "pit on lap 20 for Hards"
+    pits = {lap number: new tire}, e.g. {20: "H"} means "pit on lap 20 for Hard Tires"
     random_pits = True uses the raw matrix (our project's P^52)
 
     Pseudocode:

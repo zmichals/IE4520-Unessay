@@ -32,20 +32,19 @@
   <!-- ---------- setup screen ---------- -->
   <div id="setup">
     <div class="card">
-      <p class="eyebrow">For IE sophomores who haven't taken Stochastic Modeling yet</p>
       <h1>Can you win a Grand Prix that runs on probability?</h1>
       <p class="lede">
         Every lap of this 52-lap race is decided by chance. The chances come from a table our team
         built from real race data, called a <strong>transition matrix</strong>. Based on your
         <em>position</em> and <em>tire</em> right now, it says how likely you are to move up, stay put,
-        move down, or crash out (DNF) on the next lap. That's a <strong>Markov chain</strong>.
-        You decide when to pit. Chance decides the rest.
+        move down, or crash out (DNF) on the next lap. That logic represents a <strong>Markov chain</strong>.
+        You decide when to pit, how to start, and chance decides the rest.
       </p>
       <ol class="howto">
-        <li>Pick where you start and which tire you start on.</li>
+        <li>Pick your starting position and starting tire compound.</li>
         <li>Run the laps.</li>
-        <li>Pit once or twice. You have to use at least 2 different tires.</li>
-        <li>See how you did, then check out <em>Behind the scenes</em>.</li>
+        <li>Pit once or twice. Per F1 regulations, you have to use at least 2 different tires types.</li>
+        <li>See how you did, then check out <em>Behind the scenes</em> to dig into the math behind the race.</li>
       </ol>
     </div>
 
@@ -94,12 +93,12 @@
       <summary><h2>How the model works</h2></summary>
       <ul class="assume-list">
         <li><b>Your situation = your position + your tire.</b> Nothing else counts: no tire wear, no fuel, no driver skill.</li>
-        <li><b>Only "right now" matters.</b> How you got to P5 doesn't change your odds at P5. This is the <em>Markov property</em>.</li>
+        <li><b>Only "right now" matters.</b> How you got to P5 doesn't change your odds at P5, which is the Markov property.</li>
         <li><b>The odds are the same every lap</b>, from lap 1 to lap 52.</li>
         <li><b>The odds come from past race data.</b></li>
         <li><b>Only your car is simulated.</b></li>
         <li><b>If you crash out (DNF), your race is over.</b></li>
-        <li><b>A pit stop always costs 2 to 4 places</b>, depending on the tires.</li>
+        <li><b>A pit stop costs 2 to 4 places</b>, depending on the tires.</li>
       </ul>
     </details>
   </div>
@@ -145,9 +144,9 @@
             <button id="btn-10" class="btn">Next 10 laps</button>
           </div>
           <div class="btn-row">
-            <button class="btn btn-pit" data-tire="S"><span class="tire tire-S">S</span> Pit for Softs</button>
-            <button class="btn btn-pit" data-tire="M"><span class="tire tire-M">M</span> Pit for Mediums</button>
-            <button class="btn btn-pit" data-tire="H"><span class="tire tire-H">H</span> Pit for Hards</button>
+            <button class="btn btn-pit" data-tire="S"><span class="tire tire-S">S</span> Pit for Soft Tires</button>
+            <button class="btn btn-pit" data-tire="M"><span class="tire tire-M">M</span> Pit for Medium Tires</button>
+            <button class="btn btn-pit" data-tire="H"><span class="tire tire-H">H</span> Pit for Hard Tires</button>
           </div>
           <ol id="log" class="log"></ol>
         </div>
@@ -184,27 +183,25 @@
     <h2>What's a Markov chain?</h2>
     <p>A <strong>Markov chain</strong> models something that changes randomly, one step at a time.</p>
     <ul>
-      <li><b>States</b> are the situations you can be in. Ours: your position + your tire (like "P7 on Mediums"), or DNF.</li>
-      <li><b>Steps</b> are when things can change. Ours: one lap.</li>
+      <li><b>States</b> are the situations you can be in, ours is your position + your tire (like "P7 on Medium Tires"), or DNF.</li>
+      <li><b>Steps</b> are when things can change, ours is a lap.</li>
       <li>The <b>transition matrix</b> holds the chance of going from each state to every other state in one step.</li>
+      <li>I key assumption is that <strong>only where you are right now matters</strong>, not how you got there.</li>
     </ul>
-    <p>The one big rule: <strong>only where you are right now matters</strong>, not how you got there.</p>
-    <p>To predict the end of the race, multiply by the matrix once per lap, 52 times:</p>
-    <div class="eq">(chances after 52 laps) = (where you start) &times; P<sup>52</sup></div>
+    <p>This theory is used to predict the outcomes lap by lap.</p>
   </article>
 
   <article class="card prose" id="m-matrix">
     <p class="eyebrow">2 &middot; Our matrix</p>
     <h2>67 states, built from race data</h2>
-    <p>22 positions &times; 3 tires + DNF = 67 states. Each square is one chance: the <b>row</b> is where you are now, the <b>column</b> is where you'll be next lap. Darker = more likely. Hover over a square to see its number.</p>
+    <p>22 positions &times; 3 tires + DNF = 67 states. Each square is one chance with the <b>row</b> being where you are now and the <b>column</b> where you'll be next lap. Darker squares represent more likely transitions.</p>
     <div class="heat-wrap">
       <div id="heatmap" class="heatmap"></div>
       <div class="heat-notes">
         <h4>What to notice</h4>
         <ul class="small">
-          <li><b>Dark diagonal line:</b> most laps, nothing changes (about 80% of the time).</li>
-          <li><b>Three big squares:</b> one per tire. Dots outside them are cars that pitted.</li>
-          <li><b>DNF column</b> (far right): once you're out, you're out.</li>
+          <li>Most laps, nothing changes (about 80% of the time).</li>
+          <li><b>DNF column</b> is what is called an absorbing state. Once you're out, you're out.</li>
         </ul>
       </div>
     </div>
@@ -213,7 +210,7 @@
   <article class="card prose" id="m-power">
     <p class="eyebrow">3 &middot; Our project's answer</p>
     <h2>Predicting the finish</h2>
-    <p>Pick a start and drag the slider. At lap 0 you know exactly where you are. Each lap, the chances spread out more. Lap 52 is our answer: the chance of finishing in each position.</p>
+    <p>Pick a start and drag the slider. At lap 0 you know exactly where you are. Each lap, the chances spread out more. Lap 52 is the answer to the question of the chance of finishing in each position if starting position and tire type are given.</p>
     <div class="controls-row">
       <label>Start position <select id="pred-pos"></select></label>
       <label>Start tire <select id="pred-tire"></select></label>
@@ -227,8 +224,8 @@
 
   <article class="card prose" id="m-sim">
     <p class="eyebrow">4 &middot; Race it 1,000 times</p>
-    <h2>One race is luck. 1,000 races show the odds.</h2>
-    <p>Your race was one roll of the dice. Here the computer runs the same plan 1,000 times and counts where you finished.</p>
+    <h2>One race is luck, so simulate 1,000 races to show the odds.</h2>
+    <p>Your single race was one roll of the dice, use this to run the same plan 1,000 times. This will give the expected finishing places based on how you raced.</p>
 
     <div class="strategy card inset">
       <h4>Your plan <span class="small muted" id="strat-source"></span></h4>
@@ -265,7 +262,10 @@
 </main>
 
 <footer class="foot">
-  IE 4520 Stochastic Modeling &middot; Final project unessay &middot; Audience: IE sophomores who haven't taken Stochastic Modeling yet.
+  <b>AI use disclosure:</b> This web app was built with help from Claude (Anthropic). Claude built most of the code
+  foundation (Python, HTML, CSS), based on our team's direction. Our team collected the race data, built the transition
+  matrix, chose the modeling assumptions, designed how the game works, and reviewed and edited the code and text. We
+  checked the results by comparing the game's predictions against our own matrix calculations.
 </footer>
 
 <!-- Our Python program. pyscript.toml tells PyScript which other files main.py needs. -->

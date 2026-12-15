@@ -146,7 +146,7 @@ def race_chart(history):
         if h["position"] is None:
             continue
         x, y = x_of(h["lap"]), y_of(h["position"])
-        tip = f'{"Grid" if h["lap"] == 0 else "Lap " + str(h["lap"])}: P{h["position"]} on {TIRE_NAME[h["tire"]]}s' + (" (pit stop)" if h["pit"] else "")
+        tip = f'{"Grid" if h["lap"] == 0 else "Lap " + str(h["lap"])}: P{h["position"]} on {TIRE_NAME[h["tire"]]} Tires' + (" (pit stop)" if h["pit"] else "")
         if h["pit"]:
             parts.append(f'<g><title>{tip}</title><circle cx="{x}" cy="{y}" r="8" class="pitdot" style="stroke:{TIRE_COLOR[h["tire"]]}"/>'
                          f'<text x="{x}" y="{y + 3.5}" class="pitletter" text-anchor="middle">{h["tire"]}</text></g>')

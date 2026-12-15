@@ -209,7 +209,7 @@ def run_lap(action):
         change_text = f'<span class="down">{change}</span>'
     else:
         change_text = '<span class="muted">&plusmn;0</span>'
-    pit_text = f"Pit for {TIRE_NAME[action]}s {tire_badge(action)} " if pitted else ""
+    pit_text = f"Pit for {TIRE_NAME[action]} Tires {tire_badge(action)} " if pitted else ""
     game["log"].insert(0, (lap, f"{pit_text}P{old_position} &rarr; <b>P{new_position}</b> {change_text}"))
     if lap == LAPS:
         game["done"] = True
@@ -280,7 +280,7 @@ def draw_race():
     draw_buttons()
 
     log = "".join(f'<li><span class="lapno">L{lap}</span>{text}</li>' for lap, text in game["log"][:7])
-    page("log").innerHTML = log or '<li class="muted">Race started! Click "Next lap".</li>'
+    page("log").innerHTML = log or '<li class="muted">Race started! Click "Next lap" to move one lap or "Next 10 laps" to spring ahead. Remeber you must change tire types at least once.</li>'
 
 
 def draw_odds():
@@ -299,7 +299,7 @@ def draw_odds():
         return
     tire = current_tire()
     position = position_of(game["state"])
-    page("odds-src").innerHTML = f"from the matrix row for <b>P{position} on {TIRE_NAME[tire]}s</b>"
+    page("odds-src").innerHTML = f"from the matrix row for <b>P{position} on {TIRE_NAME[tire]} Tires</b>"
 
     odds = lap_odds(game["state"], "stay")
     segments = ""
@@ -316,7 +316,7 @@ def draw_odds():
     for new_tire in TIRES:
         new_position = min(NUM_POSITIONS, position + PIT_LOSS[tire][new_tire])
         dim = "" if can_pit(new_tire) else " dim"
-        html += (f'<div class="odds-row{dim}"><div class="odds-label">{tire_badge(new_tire)}Pit for {TIRE_NAME[new_tire]}s</div>'
+        html += (f'<div class="odds-row{dim}"><div class="odds-label">{tire_badge(new_tire)}Pit for {TIRE_NAME[new_tire]} Tires</div>'
                  f'<div class="pit-out">Drop to <b>P{new_position}</b> '
                  f'<span class="down">&minus;{new_position - position}</span></div>'
                  f'<div class="odds-num small"></div></div>')
@@ -353,8 +353,8 @@ def show_result():
     page("result-eyebrow").innerText = "Race over" if finish else "Crashed out"
     page("result-title").innerText = f"You finished P{finish}" if finish else f'DNF on lap {game["dnf_lap"]}'
 
-    stops = " and ".join(f"lap {lap} for {TIRE_NAME[t]}s" for lap, t in game["pits"].items())
-    text = f'You started P{game["start_position"]} on {TIRE_NAME[game["start_tire"]]}s'
+    stops = " and ".join(f"lap {lap} for {TIRE_NAME[t]} Tires" for lap, t in game["pits"].items())
+    text = f'You started P{game["start_position"]} on {TIRE_NAME[game["start_tire"]]} Tires'
     if stops:
         text += f", stopped on {stops}"
     if finish:
@@ -568,7 +568,7 @@ def write_simulation_summary(counts):
     Pseudocode:
         say how many races were won and how many ended in DNF
         if this plan came from the game: say what share of races your real result beat
-        compare with the exact matrix prediction (the law of large numbers)
+        compare with the exact matrix prediction (more races = closer to it)
     """
     text = f'Out of {SIM_RACES} races you won <b>{counts[1]}</b> and crashed out in <b>{counts["DNF"]}</b>. '
     actual = strategy["actual_finish"]
@@ -578,8 +578,8 @@ def write_simulation_summary(counts):
         worse = counts["DNF"] + sum(counts[p] for p in range(actual + 1, NUM_POSITIONS + 1))
         text += f"Your real race (P{actual}) beat <b>{round(worse / SIM_RACES * 100)}%</b> of them. "
     exact = summarize(predict(strategy["position"], strategy["tire"], strategy["pits"])[LAPS])
-    text += (f"The matrix math predicts {percent(exact['win'])} wins. Run it again: the numbers wiggle, "
-             f"but they stay close to the prediction. More races = closer (the <b>law of large numbers</b>).")
+    text += (f"The matrix math predicts {percent(exact['win'])} wins. If you run it again the numbers will change slightly, "
+             f"but they stay close to the prediction. Simulating more races = closer to the matrix prediction.")
     page("sim-note").innerHTML = text
 
 
